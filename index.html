@@ -261,9 +261,10 @@
   .btn-checkout { background: var(--green); grid-column: span 2; font-size: 1.1rem; }
   .btn-checkout:hover { background: var(--green-hover); }
 
-  /* Settings & History Views */
+  /* Settings, History & Customers Views */
   .container-scroll { flex: 1; padding: 25px; overflow-y: auto; max-width: 920px; margin: 0 auto; width: 100%; }
-  #history-view .container-scroll { max-width: 1460px; }
+  #history-view .container-scroll,
+  #customers-view .container-scroll { max-width: 1460px; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
   .card h2 { margin-top: 0; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
   .form-row { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
@@ -387,6 +388,9 @@
     border-collapse: collapse;
     font-size: 0.84rem;
     min-width: 1080px;
+  }
+  .customers-table {
+    min-width: 820px;
   }
   .history-table th {
     background: var(--panel);
@@ -565,6 +569,7 @@
     <button class="tab-btn" id="theme-toggle-btn" onclick="toggleTheme()" title="Switch Light / Dark Mode">☀️ Light</button>
     <button class="tab-btn active" id="tab-register" onclick="switchTab('register')">Register</button>
     <button class="tab-btn" id="tab-history" onclick="switchTab('history')">History</button>
+    <button class="tab-btn" id="tab-customers" onclick="switchTab('customers')">Customers</button>
     <button class="tab-btn" id="tab-settings" onclick="switchTab('settings')">Settings</button>
   </div>
 </header>
@@ -651,12 +656,40 @@
       </p>
 
       <div class="history-search-row">
-        <input type="text" id="history-search" placeholder="Search by customer name, phone, email, address, or item..." oninput="onHistorySearchInput()">
+        <input type="text" id="history-search" placeholder="Search by customer name, phone, email, address, item, or check #..." oninput="onHistorySearchInput()">
         <button class="page-btn" id="history-search-clear" onclick="clearHistorySearch()" style="display:none;">Clear</button>
       </div>
 
       <div id="history-list"></div>
       <div id="history-pagination"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMERS VIEW -->
+<div id="customers-view" class="view">
+  <div class="container-scroll">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+        <h2 style="border:none; margin:0; padding:0;">Saved Customers</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="openCustomerEditModal(-1)">+ Add Customer</button>
+          <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
+          <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
+          <button class="btn-primary" onclick="exportCustomersCSV()">Export Customers CSV</button>
+        </div>
+      </div>
+      <p style="font-size:0.85rem; color:var(--muted); margin-top:0; margin-bottom:10px;">
+        Customers CSV Status: <strong id="customers-view-csv-status">Not linked</strong> (<span id="customers-view-count">0 saved customers</span>)
+      </p>
+
+      <div class="history-search-row">
+        <input type="text" id="customers-search" placeholder="Search by customer name, phone, email, or address..." oninput="onCustomersSearchInput()">
+        <button class="page-btn" id="customers-search-clear" onclick="clearCustomersSearch()" style="display:none;">Clear</button>
+      </div>
+
+      <div id="customers-list"></div>
+      <div id="customers-pagination"></div>
     </div>
   </div>
 </div>
@@ -720,14 +753,64 @@
       <div id="settings-items-list" style="margin-top:15px;"></div>
     </div>
 
+    <div class="card">
+      <h2>Cash Drawer</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span style="font-size:0.9rem; color:var(--muted);">Configure connection mode, AutoHotkey TCP bridge, Web Serial COM port, and tender auto-open rules.</span>
+          <div>
+            <span id="settings-drawer-summary" class="status-badge">Network TCP</span>
+          </div>
+        </div>
+        <button type="button" class="btn-primary" onclick="switchTab('cash-drawer')">Cash Drawer Settings</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Backup, Restore &amp; Auto-CSV Files</h2>
+      <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
+        Export your shop settings, buttons, tax rate, and target CSV filenames to a JSON file to back up or transfer to another computer.
+      </p>
+      <div class="form-row">
+        <button class="btn-primary" onclick="linkCsvFolder()">Select Auto-Save Folder (Both CSVs)</button>
+        <button class="btn-primary" onclick="linkCsvFile()">Select History CSV File</button>
+        <button class="btn-primary" onclick="linkCustomersCsvFile()">Select Customers CSV File</button>
+        <button class="btn-primary" onclick="exportSettingsJSON()">Export Settings (.json)</button>
+        <button class="btn-primary" onclick="document.getElementById('import-json-input').click()">Import Settings (.json)</button>
+        <input type="file" id="import-json-input" accept=".json" style="display:none;" onchange="importSettingsJSON(event)">
+      </div>
+      <div id="saved-csv-hint" style="font-size:0.85rem; color:var(--muted);"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CASH DRAWER SETTINGS VIEW -->
+<div id="cash-drawer-view" class="view">
+  <div class="container-scroll">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+      <button type="button" class="tab-btn" onclick="switchTab('settings')">&larr; Back to Settings</button>
+      <button type="button" class="btn btn-drawer" style="padding:8px 16px;" onclick="openCashDrawer({ manual: true })">Test / Open Cash Drawer</button>
+    </div>
+
     <div class="card" id="cash-drawer-settings-card">
       <h2>Cash Drawer Settings</h2>
 
-      <div style="margin-bottom:12px;">
-        <label class="cust-check" style="font-size:0.9rem; color:var(--text);">
-          <input type="checkbox" id="cd-auto-cash-sale" onchange="saveCashDrawerSettingsFromUI()">
-          Automatically open cash drawer on Cash sales
-        </label>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:0.86rem; color:var(--muted); display:block; margin-bottom:6px; font-weight:600;">Automatically Open Cash Drawer For Tender Type:</label>
+        <div style="display:flex; gap:18px; flex-wrap:wrap;">
+          <label class="cust-check" style="font-size:0.9rem; color:var(--text);">
+            <input type="checkbox" id="cd-kick-cash" onchange="saveCashDrawerSettingsFromUI()">
+            Cash
+          </label>
+          <label class="cust-check" style="font-size:0.9rem; color:var(--text);">
+            <input type="checkbox" id="cd-kick-check" onchange="saveCashDrawerSettingsFromUI()">
+            Check
+          </label>
+          <label class="cust-check" style="font-size:0.9rem; color:var(--text);">
+            <input type="checkbox" id="cd-kick-card" onchange="saveCashDrawerSettingsFromUI()">
+            Card
+          </label>
+        </div>
       </div>
 
       <label style="font-size:0.86rem; color:var(--muted); display:block; margin-bottom:8px; font-weight:600;">Drawer Trigger Mode:</label>
@@ -860,22 +943,6 @@
         </div>
       </div>
     </div>
-
-    <div class="card">
-      <h2>Backup, Restore &amp; Auto-CSV Files</h2>
-      <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
-        Export your shop settings, buttons, tax rate, and target CSV filenames to a JSON file to back up or transfer to another computer.
-      </p>
-      <div class="form-row">
-        <button class="btn-primary" onclick="linkCsvFolder()">Select Auto-Save Folder (Both CSVs)</button>
-        <button class="btn-primary" onclick="linkCsvFile()">Select History CSV File</button>
-        <button class="btn-primary" onclick="linkCustomersCsvFile()">Select Customers CSV File</button>
-        <button class="btn-primary" onclick="exportSettingsJSON()">Export Settings (.json)</button>
-        <button class="btn-primary" onclick="document.getElementById('import-json-input').click()">Import Settings (.json)</button>
-        <input type="file" id="import-json-input" accept=".json" style="display:none;" onchange="importSettingsJSON(event)">
-      </div>
-      <div id="saved-csv-hint" style="font-size:0.85rem; color:var(--muted);"></div>
-    </div>
   </div>
 </div>
 
@@ -926,6 +993,11 @@
       <button type="button" class="tender-btn" data-tender="Card" onclick="selectTenderType('Card')">Card</button>
     </div>
 
+    <div id="check-number-row" style="display:none; margin-bottom:10px;">
+      <label for="check-number-input">Check Number (Optional):</label>
+      <input type="text" id="check-number-input" placeholder="e.g., 1042" onkeydown="if(event.key==='Enter') finalizeSale(true)">
+    </div>
+
     <label>Amount Tendered ($):</label>
     <input type="number" id="cash-tendered" step="0.01" placeholder="0.00" oninput="calcChange()" onkeydown="if(event.key==='Enter') finalizeSale(true)">
     <div class="total-line" style="font-size:1.2rem; color:var(--green); font-weight:bold; margin-top:10px;">
@@ -935,6 +1007,47 @@
       <button class="btn btn-checkout" onclick="finalizeSale(true)">Complete &amp; Print Receipt</button>
       <button class="btn btn-clear" onclick="finalizeSale(false)">Complete (No Print)</button>
       <button class="btn btn-clear" style="background:transparent; border:1px solid var(--border); color:var(--text);" onclick="closeModal('checkout-modal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Customer Add/Edit Modal -->
+<div class="modal-backdrop" id="customer-edit-modal">
+  <div class="modal" style="width:430px;">
+    <h3 id="customer-edit-modal-title">Edit Customer</h3>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div>
+        <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-name">Customer Name</label>
+        <input type="text" id="edit-cust-name" placeholder="Full Name or Business" style="font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+      </div>
+      <div>
+        <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-phone">Phone Number</label>
+        <input type="tel" id="edit-cust-phone" placeholder="Phone Number" style="width:100%; font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+      </div>
+      <div>
+        <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-email">Email Address</label>
+        <input type="email" id="edit-cust-email" placeholder="Email Address" style="width:100%; font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+      </div>
+      <div>
+        <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-address">Street Address</label>
+        <input type="text" id="edit-cust-address" placeholder="Street Address" style="font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-clear" onclick="closeModal('customer-edit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCustomerEdit()">Save Customer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Customer Delete Confirmation Modal -->
+<div class="modal-backdrop" id="customer-delete-modal">
+  <div class="modal" style="width:390px;">
+    <h3>Delete Customer</h3>
+    <p id="customer-delete-message" style="font-size:0.92rem; color:var(--muted); margin:10px 0;"></p>
+    <div class="modal-actions">
+      <button class="btn btn-clear" onclick="closeModal('customer-delete-modal')">Cancel</button>
+      <button class="btn btn-danger" style="padding:10px 16px; font-size:0.92rem;" onclick="confirmDeleteCustomer()">Delete</button>
     </div>
   </div>
 </div>
@@ -962,7 +1075,9 @@
 <script>
   const defaultCashDrawerSettings = {
     mode: "tcp",
-    autoKickOnCashSale: true,
+    autoKickOnCash: true,
+    autoKickOnCheck: false,
+    autoKickOnCard: false,
     printerIp: "192.168.2.140",
     tcpPort: 9100,
     pin: 0,
@@ -975,6 +1090,15 @@
     serialFlowControl: "none",
     serialPin: 0
   };
+
+  function normalizeDrawerSettings(rawCd) {
+    const merged = Object.assign({}, defaultCashDrawerSettings, rawCd || {});
+    if (rawCd && rawCd.autoKickOnCash === undefined && rawCd.autoKickOnCashSale !== undefined) {
+      merged.autoKickOnCash = rawCd.autoKickOnCashSale !== false;
+    }
+    delete merged.autoKickOnCashSale;
+    return merged;
+  }
 
   const defaultData = {
     shopName: "Lantean Systems",
@@ -998,7 +1122,7 @@
   };
 
   let appData = Object.assign({}, defaultData, JSON.parse(localStorage.getItem('simplePOSData') || 'null'));
-  appData.cashDrawer = Object.assign({}, defaultCashDrawerSettings, appData.cashDrawer || {});
+  appData.cashDrawer = normalizeDrawerSettings(appData.cashDrawer);
   if (!Array.isArray(appData.customers)) appData.customers = [];
   if (!Array.isArray(appData.history)) appData.history = [];
   if (!Array.isArray(appData.items)) appData.items = defaultData.items.slice();
@@ -1019,6 +1143,10 @@
 
   const HISTORY_PAGE_SIZE = 50;
   let historyCurrentPage = 1;
+  const CUSTOMERS_PAGE_SIZE = 50;
+  let customersCurrentPage = 1;
+  let editingCustomerIndex = -1;
+  let pendingDeleteCustomerIndex = -1;
   let draggedItemIndex = null;
   let activeCustSuggestions = [];
   let activeCustSuggestionIndex = -1;
@@ -1338,9 +1466,18 @@
       custStatus.style.color = 'var(--muted)';
     }
 
-    if (custCountEl) {
+    const custViewStatus = document.getElementById('customers-view-csv-status');
+    const custViewCount = document.getElementById('customers-view-count');
+    if (custViewStatus) {
+      custViewStatus.innerText = custStatus.innerText;
+      custViewStatus.style.color = custStatus.style.color;
+    }
+
+    if (custCountEl || custViewCount) {
       const count = appData.customers.length;
-      custCountEl.innerText = `${count} saved customer${count === 1 ? '' : 's'}`;
+      const countText = `${count} saved customer${count === 1 ? '' : 's'}`;
+      if (custCountEl) custCountEl.innerText = countText;
+      if (custViewCount) custViewCount.innerText = countText;
     }
 
     const hints = [];
@@ -1349,7 +1486,7 @@
     hint.innerText = hints.join('  |  ');
   }
 
-  const CSV_HEADER = "Date,Customer Name,Phone,Email,Address,Items,Subtotal,Discount,Tax,Total,Tendered,Change,Tender Type\n";
+  const CSV_HEADER = "Date,Customer Name,Phone,Email,Address,Items,Subtotal,Discount,Tax,Total,Tendered,Change,Tender Type,Check Number\n";
   const CUSTOMERS_CSV_HEADER = "Customer Name,Phone,Email,Address,Last Sale\n";
 
   function csvEscape(val) {
@@ -1407,7 +1544,8 @@
     const c = tx.customer || {};
     const itemsStr = tx.items.map(i => `${i.qty > 1 ? i.qty + 'x ' : ''}${i.name} ($${(i.price * i.qty).toFixed(2)})`).join(' | ');
     const tenderType = tx.tenderType || 'Cash';
-    return `${csvEscape(tx.date)},${csvEscape(c.name)},${csvEscape(c.phone)},${csvEscape(c.email)},${csvEscape(c.address)},${csvEscape(itemsStr)},${tx.subtotal.toFixed(2)},${(tx.discountAmount || 0).toFixed(2)},${tx.tax.toFixed(2)},${tx.total.toFixed(2)},${tx.tendered.toFixed(2)},${tx.change.toFixed(2)},${csvEscape(tenderType)}\n`;
+    const checkNum = tenderType === 'Check' ? (tx.checkNumber || '') : '';
+    return `${csvEscape(tx.date)},${csvEscape(c.name)},${csvEscape(c.phone)},${csvEscape(c.email)},${csvEscape(c.address)},${csvEscape(itemsStr)},${tx.subtotal.toFixed(2)},${(tx.discountAmount || 0).toFixed(2)},${tx.tax.toFixed(2)},${tx.total.toFixed(2)},${tx.tendered.toFixed(2)},${tx.change.toFixed(2)},${csvEscape(tenderType)},${csvEscape(checkNum)}\n`;
   }
 
   function buildCustomerCsvRow(c) {
@@ -1522,6 +1660,7 @@
       if (appData.customers.length > 0 || diskCount === 0) {
         await writeCustomersToCSV();
       }
+      renderCustomers();
       updateCsvStatusUI();
     } catch (err) {
       console.error("Customers CSV sync failed:", err);
@@ -1644,6 +1783,7 @@
     renderTicket();
     renderSettingsItems();
     renderHistory();
+    renderCustomers();
     await restoreSavedCsvHandles();
     await initCashDrawer();
   }
@@ -1653,8 +1793,15 @@
     document.querySelectorAll('.tab-btn').forEach(b => {
       if (b.id !== 'theme-toggle-btn') b.classList.remove('active');
     });
-    document.getElementById(tab + '-view').classList.add('active');
-    document.getElementById('tab-' + tab).classList.add('active');
+    const viewEl = document.getElementById(tab + '-view');
+    if (viewEl) {
+      viewEl.classList.add('active');
+      const scroller = viewEl.querySelector('.container-scroll');
+      if (scroller && tab === 'cash-drawer') scroller.scrollTop = 0;
+    }
+    const tabId = tab === 'cash-drawer' ? 'tab-settings' : 'tab-' + tab;
+    const tabBtn = document.getElementById(tabId);
+    if (tabBtn) tabBtn.classList.add('active');
   }
 
   // --- Customer Panel Helpers & Autofill ---
@@ -1990,10 +2137,16 @@
     document.querySelectorAll('.tender-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tender === type);
     });
+    const checkRow = document.getElementById('check-number-row');
+    if (checkRow) {
+      checkRow.style.display = type === 'Check' ? 'block' : 'none';
+    }
   }
 
   function openCheckout() {
     if (ticket.length === 0) return;
+    const checkInput = document.getElementById('check-number-input');
+    if (checkInput) checkInput.value = '';
     selectTenderType('Cash');
     const { total } = getTotals();
     document.getElementById('checkout-total').innerText = '$' + total.toFixed(2);
@@ -2016,11 +2169,14 @@
     const tendered = parseFloat(document.getElementById('cash-tendered').value) || total;
     const change = Math.max(0, tendered - total);
     const customer = getCustomerData();
+    const checkInput = document.getElementById('check-number-input');
+    const checkNumber = selectedTenderType === 'Check' && checkInput ? checkInput.value.trim() : '';
 
     const tx = {
       id: Date.now(),
       date: new Date().toLocaleString(),
       tenderType: selectedTenderType,
+      checkNumber,
       customer,
       items: ticket.map(i => ({ ...i })),
       subtotal,
@@ -2039,6 +2195,7 @@
     historyCurrentPage = 1;
     saveData();
     renderHistory();
+    renderCustomers();
     updateCsvStatusUI();
 
     // Auto-write to linked CSV files ONLY on new completed sales
@@ -2047,15 +2204,19 @@
       await writeCustomersToCSV();
     }
 
-    const wasCashSale = tx.tenderType === 'Cash';
-
     closeModal('checkout-modal');
     clearTicket();
 
     // Always show persistent on-screen receipt
     showReceiptModal(tx, shouldPrint, true);
 
-    if (wasCashSale && appData.cashDrawer && appData.cashDrawer.autoKickOnCashSale !== false) {
+    const cd = getDrawerSettings();
+    const shouldAutoKick =
+      (tx.tenderType === 'Cash' && cd.autoKickOnCash) ||
+      (tx.tenderType === 'Check' && cd.autoKickOnCheck) ||
+      (tx.tenderType === 'Card' && cd.autoKickOnCard);
+
+    if (shouldAutoKick) {
       await openCashDrawer({ manual: false, skipBlankIfReceiptPrinting: shouldPrint });
     }
   }
@@ -2111,8 +2272,12 @@
     ` : '';
 
     const tenderType = tx.tenderType || 'Cash';
+    const checkHtml = (tenderType === 'Check' && tx.checkNumber) ? `
+      <div class="r-row"><span>Check #</span><span>${escapeHtml(tx.checkNumber)}</span></div>
+    ` : '';
     const cashHtml = tx.tendered !== null ? `
       <div class="r-row"><span>Tender Type</span><span>${escapeHtml(tenderType)}</span></div>
+      ${checkHtml}
       <div class="r-row"><span>Amount Tendered</span><span>$${tx.tendered.toFixed(2)}</span></div>
       <div class="r-row"><span>Change Due</span><span>$${tx.change.toFixed(2)}</span></div>
     ` : '';
@@ -2305,7 +2470,7 @@
         if (imported.receiptTop !== undefined) appData.receiptTop = imported.receiptTop;
         if (imported.receiptBottom !== undefined) appData.receiptBottom = imported.receiptBottom;
         if (imported.cashDrawer && typeof imported.cashDrawer === 'object') {
-          appData.cashDrawer = Object.assign({}, defaultCashDrawerSettings, imported.cashDrawer);
+          appData.cashDrawer = normalizeDrawerSettings(imported.cashDrawer);
         }
         if (Array.isArray(imported.items)) appData.items = imported.items;
 
@@ -2374,7 +2539,8 @@
           const phoneMatch = phoneRaw.includes(q) || (qDigits.length >= 3 && phoneRaw.replace(/\D/g, '').includes(qDigits));
           const itemsMatch = (tx.items || []).some(i => (i.name || '').toLowerCase().includes(q));
           const tenderMatch = (tx.tenderType || 'Cash').toLowerCase().includes(q);
-          return nameMatch || emailMatch || addrMatch || phoneMatch || itemsMatch || tenderMatch;
+          const checkMatch = (tx.checkNumber || '').toLowerCase().includes(q);
+          return nameMatch || emailMatch || addrMatch || phoneMatch || itemsMatch || tenderMatch || checkMatch;
         })
       : indexedHistory;
 
@@ -2398,6 +2564,7 @@
       const tenderType = tx.tenderType || 'Cash';
       const tenderClass = tenderType === 'Check' ? 'tender-check' : (tenderType === 'Card' ? 'tender-card' : 'tender-cash');
       const tenderBadge = `<span class="tender-badge ${tenderClass}">${escapeHtml(tenderType)}</span>`;
+      const checkNumCell = (tenderType === 'Check' && tx.checkNumber) ? escapeHtml(tx.checkNumber) : dash;
 
       const itemsSummary = (tx.items || []).map(i => {
         const qtyPrefix = (i.qty && i.qty > 1) ? `${i.qty}x ` : '';
@@ -2423,6 +2590,7 @@
           <td class="num">$${Number(tx.tax || 0).toFixed(2)}</td>
           <td class="num"><strong>$${Number(tx.total || 0).toFixed(2)}</strong></td>
           <td class="nowrap">${tenderBadge}</td>
+          <td class="nowrap">${checkNumCell}</td>
           <td class="num">$${Number(tx.tendered || 0).toFixed(2)}</td>
           <td class="num">$${Number(tx.change || 0).toFixed(2)}</td>
           <td>
@@ -2451,6 +2619,7 @@
               <th class="num">Tax</th>
               <th class="num">Total</th>
               <th>Tender</th>
+              <th>Check #</th>
               <th class="num">Tendered</th>
               <th class="num">Change</th>
               <th>Receipt</th>
@@ -2479,6 +2648,205 @@
         ` : ''}
       </div>
     `;
+  }
+
+  // --- Customer List GUI (Search, Pagination, Add, Edit, Delete) ---
+  function onCustomersSearchInput() {
+    customersCurrentPage = 1;
+    renderCustomers();
+  }
+
+  function clearCustomersSearch() {
+    const el = document.getElementById('customers-search');
+    if (el) el.value = '';
+    customersCurrentPage = 1;
+    renderCustomers();
+  }
+
+  function goToCustomersPage(page) {
+    customersCurrentPage = page;
+    renderCustomers();
+    const container = document.querySelector('#customers-view .container-scroll');
+    if (container) container.scrollTop = 0;
+  }
+
+  function renderCustomers() {
+    const list = document.getElementById('customers-list');
+    const paginationEl = document.getElementById('customers-pagination');
+    if (!list || !paginationEl) return;
+
+    const searchInput = document.getElementById('customers-search');
+    const clearBtn = document.getElementById('customers-search-clear');
+    const rawQuery = searchInput ? searchInput.value.trim() : '';
+    if (clearBtn) {
+      clearBtn.style.display = rawQuery ? 'inline-block' : 'none';
+    }
+
+    if (!Array.isArray(appData.customers) || appData.customers.length === 0) {
+      list.innerHTML = '<p style="color:var(--muted);">No saved customers yet. Customers added manually or entered during checkout will appear here.</p>';
+      paginationEl.innerHTML = '';
+      return;
+    }
+
+    const q = rawQuery.toLowerCase();
+    const qDigits = rawQuery.replace(/\D/g, '');
+    const indexedCustomers = appData.customers.map((c, origIdx) => ({ c, origIdx }));
+    const filtered = q
+      ? indexedCustomers.filter(({ c }) => {
+          const nameMatch = (c.name || '').toLowerCase().includes(q);
+          const emailMatch = (c.email || '').toLowerCase().includes(q);
+          const addrMatch = (c.address || '').toLowerCase().includes(q);
+          const phoneRaw = (c.phone || '').toLowerCase();
+          const phoneMatch = phoneRaw.includes(q) || (qDigits.length >= 2 && phoneRaw.replace(/\D/g, '').includes(qDigits));
+          return nameMatch || emailMatch || addrMatch || phoneMatch;
+        })
+      : indexedCustomers;
+
+    if (filtered.length === 0) {
+      list.innerHTML = `<p style="color:var(--muted);">No customers match "${escapeHtml(rawQuery)}".</p>`;
+      paginationEl.innerHTML = '';
+      return;
+    }
+
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / CUSTOMERS_PAGE_SIZE));
+    if (customersCurrentPage > totalPages) customersCurrentPage = totalPages;
+    if (customersCurrentPage < 1) customersCurrentPage = 1;
+
+    const startIdx = (customersCurrentPage - 1) * CUSTOMERS_PAGE_SIZE;
+    const pageSlice = filtered.slice(startIdx, startIdx + CUSTOMERS_PAGE_SIZE);
+
+    const dash = '<span class="muted-dash">&mdash;</span>';
+    const rowsHtml = pageSlice.map(({ c, origIdx }) => `
+      <tr>
+        <td><strong>${c.name ? escapeHtml(c.name) : dash}</strong></td>
+        <td class="nowrap">${c.phone ? escapeHtml(c.phone) : dash}</td>
+        <td>${c.email ? escapeHtml(c.email) : dash}</td>
+        <td class="addr-col">${c.address ? escapeHtml(c.address) : dash}</td>
+        <td class="nowrap">${c.lastSale ? escapeHtml(c.lastSale) : dash}</td>
+        <td>
+          <div class="history-actions-cell">
+            <button class="btn-primary" style="padding:4px 9px; font-size:0.78rem;" onclick="openCustomerEditModal(${origIdx})">Edit</button>
+            <button class="btn-danger" style="padding:4px 9px; font-size:0.78rem;" onclick="requestDeleteCustomer(${origIdx})">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    list.innerHTML = `
+      <div class="history-table-wrap">
+        <table class="history-table customers-table">
+          <thead>
+            <tr>
+              <th>Customer Name</th>
+              <th>Phone</th>
+              <th>Email</th>
+              <th>Address</th>
+              <th>Last Sale</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    const showingFrom = startIdx + 1;
+    const showingTo = startIdx + pageSlice.length;
+    paginationEl.innerHTML = `
+      <div class="pagination-bar">
+        <span>Showing ${showingFrom}&ndash;${showingTo} of ${totalItems} customer${totalItems === 1 ? '' : 's'}</span>
+        ${totalPages > 1 ? `
+          <div class="pagination-controls">
+            <button class="page-btn" onclick="goToCustomersPage(1)" ${customersCurrentPage === 1 ? 'disabled' : ''}>&laquo; First</button>
+            <button class="page-btn" onclick="goToCustomersPage(${customersCurrentPage - 1})" ${customersCurrentPage === 1 ? 'disabled' : ''}>&lsaquo; Prev</button>
+            <span style="padding:0 6px;">Page ${customersCurrentPage} of ${totalPages}</span>
+            <button class="page-btn" onclick="goToCustomersPage(${customersCurrentPage + 1})" ${customersCurrentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>
+            <button class="page-btn" onclick="goToCustomersPage(${totalPages})" ${customersCurrentPage === totalPages ? 'disabled' : ''}>Last &raquo;</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function openCustomerEditModal(index) {
+    editingCustomerIndex = index;
+    const isNew = index < 0 || index >= appData.customers.length;
+    const c = isNew ? { name: '', phone: '', email: '', address: '' } : appData.customers[index];
+
+    document.getElementById('customer-edit-modal-title').innerText = isNew ? 'Add Customer' : 'Edit Customer';
+    document.getElementById('edit-cust-name').value = c.name || '';
+    document.getElementById('edit-cust-phone').value = c.phone || '';
+    document.getElementById('edit-cust-email').value = c.email || '';
+    document.getElementById('edit-cust-address').value = c.address || '';
+    document.getElementById('customer-edit-modal').classList.add('active');
+    setTimeout(() => document.getElementById('edit-cust-name').focus(), 50);
+  }
+
+  async function saveCustomerEdit() {
+    const name = document.getElementById('edit-cust-name').value.trim();
+    const phone = document.getElementById('edit-cust-phone').value.trim();
+    const email = document.getElementById('edit-cust-email').value.trim();
+    const address = document.getElementById('edit-cust-address').value.trim();
+
+    if (!name && !phone && !email && !address) {
+      showToast('Please enter at least one field (name, phone, email, or address).', 'warn');
+      return;
+    }
+
+    const isNew = editingCustomerIndex < 0 || editingCustomerIndex >= appData.customers.length;
+    if (isNew) {
+      appData.customers.unshift({
+        name,
+        phone,
+        email,
+        address,
+        lastSale: ''
+      });
+      customersCurrentPage = 1;
+    } else {
+      const existing = appData.customers[editingCustomerIndex];
+      appData.customers[editingCustomerIndex] = {
+        name,
+        phone,
+        email,
+        address,
+        lastSale: existing.lastSale || ''
+      };
+    }
+
+    saveData();
+    renderCustomers();
+    updateCsvStatusUI();
+    closeModal('customer-edit-modal');
+    await writeCustomersToCSV();
+    showToast(isNew ? 'Customer added.' : 'Customer updated.', 'success');
+  }
+
+  function requestDeleteCustomer(index) {
+    if (index < 0 || index >= appData.customers.length) return;
+    pendingDeleteCustomerIndex = index;
+    const c = appData.customers[index];
+    const label = c.name || c.phone || c.email || c.address || 'this customer';
+    document.getElementById('customer-delete-message').innerText = `Are you sure you want to remove "${label}" from your saved customer list?`;
+    document.getElementById('customer-delete-modal').classList.add('active');
+  }
+
+  async function confirmDeleteCustomer() {
+    if (pendingDeleteCustomerIndex < 0 || pendingDeleteCustomerIndex >= appData.customers.length) {
+      closeModal('customer-delete-modal');
+      return;
+    }
+    appData.customers.splice(pendingDeleteCustomerIndex, 1);
+    pendingDeleteCustomerIndex = -1;
+    saveData();
+    renderCustomers();
+    updateCsvStatusUI();
+    closeModal('customer-delete-modal');
+    await writeCustomersToCSV();
+    showToast('Customer removed from list.', 'info');
   }
 
   function exportHistoryCSV() {
@@ -2539,20 +2907,22 @@
   }
 
   function goToDrawerSettings() {
-    switchTab('settings');
-    const card = document.getElementById('cash-drawer-settings-card');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    switchTab('cash-drawer');
   }
 
   function getDrawerSettings() {
-    appData.cashDrawer = Object.assign({}, defaultCashDrawerSettings, appData.cashDrawer || {});
+    appData.cashDrawer = normalizeDrawerSettings(appData.cashDrawer);
     return appData.cashDrawer;
   }
 
   function populateCashDrawerUI() {
     const cd = getDrawerSettings();
-    const autoCheck = document.getElementById('cd-auto-cash-sale');
-    if (autoCheck) autoCheck.checked = cd.autoKickOnCashSale !== false;
+    const kickCash = document.getElementById('cd-kick-cash');
+    const kickCheck = document.getElementById('cd-kick-check');
+    const kickCard = document.getElementById('cd-kick-card');
+    if (kickCash) kickCash.checked = !!cd.autoKickOnCash;
+    if (kickCheck) kickCheck.checked = !!cd.autoKickOnCheck;
+    if (kickCard) kickCard.checked = !!cd.autoKickOnCard;
 
     document.querySelectorAll('input[name="cd-mode"]').forEach(radio => {
       radio.checked = radio.value === cd.mode;
@@ -2592,7 +2962,9 @@
     const cd = getDrawerSettings();
     const selectedRadio = document.querySelector('input[name="cd-mode"]:checked');
     if (selectedRadio) cd.mode = selectedRadio.value;
-    cd.autoKickOnCashSale = document.getElementById('cd-auto-cash-sale').checked;
+    cd.autoKickOnCash = document.getElementById('cd-kick-cash').checked;
+    cd.autoKickOnCheck = document.getElementById('cd-kick-check').checked;
+    cd.autoKickOnCard = document.getElementById('cd-kick-card').checked;
     cd.printerIp = document.getElementById('cd-printer-ip').value.trim() || '192.168.2.140';
     cd.tcpPort = parseInt(document.getElementById('cd-tcp-port').value, 10) || 9100;
     cd.pin = parseInt(document.getElementById('cd-tcp-pin').value, 10) === 1 ? 1 : 0;
@@ -2635,6 +3007,7 @@
     const bridgeBadge = document.getElementById('cd-bridge-status-badge');
     const serialBadge = document.getElementById('cd-serial-status-badge');
     const disconnectBtn = document.getElementById('cd-serial-disconnect-btn');
+    const settingsSummary = document.getElementById('settings-drawer-summary');
 
     if (bridgeBadge) {
       if (bridgeStatusState === 'online') {
@@ -2663,39 +3036,62 @@
       disconnectBtn.disabled = !serialConnected;
     }
 
-    if (headerPill) {
-      if (cd.mode === 'tcp') {
-        const target = `${cd.printerIp}:${cd.tcpPort}`;
-        if (bridgeStatusState === 'online') {
-          headerPill.className = 'csv-pill linked';
-          headerPill.innerText = `● Drawer: Network TCP (${target}) · Bridge Ready`;
-        } else if (bridgeStatusState === 'offline') {
-          headerPill.className = 'csv-pill error';
-          headerPill.innerText = `● Drawer: Network TCP (${target}) · Bridge Offline`;
-        } else {
-          headerPill.className = 'csv-pill needs-perm';
-          headerPill.innerText = `● Drawer: Network TCP (${target}) · Not Checked`;
-        }
-      } else if (cd.mode === 'serial') {
-        if (serialConnected) {
-          headerPill.className = 'csv-pill linked';
-          headerPill.innerText = '● Drawer: COM Port Connected';
-        } else {
-          headerPill.className = 'csv-pill error';
-          headerPill.innerText = '● Drawer: COM Port Disconnected';
-        }
-      } else if (cd.mode === 'serial-fallback') {
-        if (serialConnected) {
-          headerPill.className = 'csv-pill linked';
-          headerPill.innerText = '● Drawer: COM Port Connected';
-        } else {
-          headerPill.className = 'csv-pill needs-perm';
-          headerPill.innerText = '● Drawer: COM Disconnected (Blank Slip Fallback)';
-        }
+    let modeSummaryText = '';
+    let summaryTone = 'online';
+
+    if (cd.mode === 'tcp') {
+      const target = `${cd.printerIp}:${cd.tcpPort}`;
+      if (bridgeStatusState === 'online') {
+        modeSummaryText = `Network TCP (${target}) · Bridge Ready`;
+        summaryTone = 'online';
+        if (headerPill) headerPill.className = 'csv-pill linked';
+      } else if (bridgeStatusState === 'offline') {
+        modeSummaryText = `Network TCP (${target}) · Bridge Offline`;
+        summaryTone = 'offline';
+        if (headerPill) headerPill.className = 'csv-pill error';
       } else {
-        headerPill.className = 'csv-pill linked';
-        headerPill.innerText = '● Drawer: Blank Slip Mode';
+        modeSummaryText = `Network TCP (${target}) · Not Checked`;
+        summaryTone = 'warn';
+        if (headerPill) headerPill.className = 'csv-pill needs-perm';
       }
+    } else if (cd.mode === 'serial') {
+      if (serialConnected) {
+        modeSummaryText = 'COM Port Connected';
+        summaryTone = 'online';
+        if (headerPill) headerPill.className = 'csv-pill linked';
+      } else {
+        modeSummaryText = 'COM Port Disconnected';
+        summaryTone = 'offline';
+        if (headerPill) headerPill.className = 'csv-pill error';
+      }
+    } else if (cd.mode === 'serial-fallback') {
+      if (serialConnected) {
+        modeSummaryText = 'COM Port Connected';
+        summaryTone = 'online';
+        if (headerPill) headerPill.className = 'csv-pill linked';
+      } else {
+        modeSummaryText = 'COM Disconnected (Blank Slip Fallback)';
+        summaryTone = 'warn';
+        if (headerPill) headerPill.className = 'csv-pill needs-perm';
+      }
+    } else {
+      modeSummaryText = 'Blank Slip Mode';
+      summaryTone = 'online';
+      if (headerPill) headerPill.className = 'csv-pill linked';
+    }
+
+    if (headerPill) {
+      headerPill.innerText = `● Drawer: ${modeSummaryText}`;
+    }
+
+    if (settingsSummary) {
+      const enabledTenders = [];
+      if (cd.autoKickOnCash) enabledTenders.push('Cash');
+      if (cd.autoKickOnCheck) enabledTenders.push('Check');
+      if (cd.autoKickOnCard) enabledTenders.push('Card');
+      const tenderText = enabledTenders.length > 0 ? `Auto-open: ${enabledTenders.join(', ')}` : 'Auto-open: Off';
+      settingsSummary.className = `status-badge ${summaryTone}`;
+      settingsSummary.innerText = `${modeSummaryText} · ${tenderText}`;
     }
   }
 
