@@ -78,6 +78,58 @@
   }
   .csv-pill.linked { border-color: var(--green); color: var(--green); }
   .csv-pill.needs-perm { border-color: var(--amber); color: var(--amber); }
+  .csv-pill.error { border-color: var(--red); color: var(--red); }
+
+  /* Cash Drawer Settings & Toast */
+  .drawer-mode-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .drawer-mode-option {
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  }
+  .drawer-mode-option:hover { border-color: var(--accent); }
+  .drawer-mode-option.selected { border-color: var(--accent); background: rgba(47, 129, 247, 0.08); }
+  .drawer-mode-option input[type="radio"] { margin-top: 3px; accent-color: var(--accent); }
+  .drawer-mode-title { font-weight: 600; font-size: 0.92rem; color: var(--text); display: block; }
+  .drawer-mode-sub { font-size: 0.79rem; color: var(--muted); display: block; margin-top: 2px; }
+  .drawer-subsection {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 14px; margin-top: 12px;
+  }
+  .drawer-subsection h3 { margin: 0 0 10px 0; font-size: 0.98rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .drawer-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .drawer-field { display: flex; flex-direction: column; gap: 4px; }
+  .drawer-field label { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+  .drawer-field input, .drawer-field select { width: 100%; }
+  .status-badge {
+    font-size: 0.78rem; padding: 3px 9px; border-radius: 14px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .status-badge.online { border-color: var(--green); color: var(--green); background: rgba(35, 134, 54, 0.12); }
+  .status-badge.offline { border-color: var(--red); color: var(--red); background: rgba(218, 54, 51, 0.12); }
+  .status-badge.warn { border-color: var(--amber); color: var(--amber); background: rgba(210, 153, 34, 0.12); }
+
+  .btn-drawer { background: #3b4252; border: 1px solid var(--border); color: var(--text); }
+  .btn-drawer:hover { border-color: var(--accent); background: var(--item-hover); }
+
+  #toast-container {
+    position: fixed; right: 18px; bottom: 18px; z-index: 9999;
+    display: flex; flex-direction: column; gap: 8px; max-width: 380px; pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px;
+    font-size: 0.86rem; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  }
+  .toast.success { border-left-color: var(--green); }
+  .toast.warn { border-left-color: var(--amber); }
+  .toast.error { border-left-color: var(--red); }
+  .toast-close {
+    background: transparent; border: none; color: var(--muted); cursor: pointer;
+    font-size: 1rem; line-height: 1; padding: 0; font-weight: bold;
+  }
 
   .nav-tabs { display: flex; gap: 8px; align-items: center; }
   .tab-btn {
@@ -394,7 +446,7 @@
   .r-total { font-size: 14px; }
 
   /* Hidden Print Receipt Area */
-  #print-area { display: none; }
+  #print-area, #blank-slip-area { display: none; }
 
   /* Print Styles (Optimized for 80mm Thermal Printers like Rongta RP820 & Standard 8.5x11) */
   @media print {
@@ -419,8 +471,23 @@
       background: #ffffff !important;
       color: #000000 !important;
     }
-    body > *:not(#print-area) {
+    body:not(.printing-blank-slip) > *:not(#print-area) {
       display: none !important;
+    }
+    body.printing-blank-slip > *:not(#blank-slip-area) {
+      display: none !important;
+    }
+    body.printing-blank-slip #blank-slip-area {
+      display: block !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      background: #ffffff !important;
+      color: #ffffff !important;
+      font-size: 1px !important;
+      line-height: 1px !important;
     }
     #print-area {
       display: block !important;
@@ -490,6 +557,9 @@
     <button id="customers-csv-status-btn" class="csv-pill" onclick="handleCustomersCsvPillClick()" title="Link or unlock Customer List CSV file on disk">
       ● Customers CSV: Not Linked
     </button>
+    <button id="drawer-status-pill" class="csv-pill" onclick="goToDrawerSettings()" title="Cash Drawer Status — Click to configure Cash Drawer Settings">
+      ● Drawer: Network TCP
+    </button>
   </div>
   <div class="nav-tabs">
     <button class="tab-btn" id="theme-toggle-btn" onclick="toggleTheme()" title="Switch Light / Dark Mode">☀️ Light</button>
@@ -551,6 +621,7 @@
     <div class="action-buttons">
       <button class="btn btn-clear" onclick="clearTicket()">Clear Ticket</button>
       <button class="btn btn-clear" onclick="printCurrentPreview()">Print Quote</button>
+      <button class="btn btn-drawer" style="grid-column: span 2;" onclick="openCashDrawer({ manual: true })">Open Cash Drawer</button>
       <button class="btn btn-checkout" onclick="openCheckout()">Complete Sale</button>
     </div>
   </div>
@@ -649,6 +720,147 @@
       <div id="settings-items-list" style="margin-top:15px;"></div>
     </div>
 
+    <div class="card" id="cash-drawer-settings-card">
+      <h2>Cash Drawer Settings</h2>
+
+      <div style="margin-bottom:12px;">
+        <label class="cust-check" style="font-size:0.9rem; color:var(--text);">
+          <input type="checkbox" id="cd-auto-cash-sale" onchange="saveCashDrawerSettingsFromUI()">
+          Automatically open cash drawer on Cash sales
+        </label>
+      </div>
+
+      <label style="font-size:0.86rem; color:var(--muted); display:block; margin-bottom:8px; font-weight:600;">Drawer Trigger Mode:</label>
+      <div class="drawer-mode-list" id="cd-mode-group">
+        <label class="drawer-mode-option" data-mode="tcp">
+          <input type="radio" name="cd-mode" value="tcp" onchange="onDrawerModeChange(this.value)">
+          <span>
+            <span class="drawer-mode-title">Network TCP / AutoHotkey Bridge (Port 9100, Zero Paper)</span>
+            <span class="drawer-mode-sub">Sends raw ESC/POS kick bytes through local AutoHotkey v2 HTTP-to-Winsock bridge.</span>
+          </span>
+        </label>
+        <label class="drawer-mode-option" data-mode="serial">
+          <input type="radio" name="cd-mode" value="serial" onchange="onDrawerModeChange(this.value)">
+          <span>
+            <span class="drawer-mode-title">Web Serial COM Port (Zero Paper)</span>
+            <span class="drawer-mode-sub">Sends ESC/POS kick bytes directly over a connected COM port via navigator.serial.</span>
+          </span>
+        </label>
+        <label class="drawer-mode-option" data-mode="blank">
+          <input type="radio" name="cd-mode" value="blank" onchange="onDrawerModeChange(this.value)">
+          <span>
+            <span class="drawer-mode-title">Print Blank Slip (Windows Driver Kick)</span>
+            <span class="drawer-mode-sub">Prints a minimal 1px blank slip via window.print() to trigger the Windows driver kick.</span>
+          </span>
+        </label>
+        <label class="drawer-mode-option" data-mode="serial-fallback">
+          <input type="radio" name="cd-mode" value="serial-fallback" onchange="onDrawerModeChange(this.value)">
+          <span>
+            <span class="drawer-mode-title">Serial First, Blank Slip Fallback if Disconnected</span>
+            <span class="drawer-mode-sub">Uses Web Serial when connected; falls back to Blank Slip print if disconnected.</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="drawer-subsection">
+        <h3>
+          <span>Network TCP &amp; AutoHotkey v2 Bridge Settings</span>
+          <span id="cd-bridge-status-badge" class="status-badge">Not Checked</span>
+        </h3>
+        <div class="drawer-grid-2">
+          <div class="drawer-field">
+            <label for="cd-printer-ip">Printer IP Address</label>
+            <input type="text" id="cd-printer-ip" placeholder="192.168.2.140" oninput="saveCashDrawerSettingsFromUI()">
+          </div>
+          <div class="drawer-field">
+            <label for="cd-tcp-port">TCP Port</label>
+            <input type="number" id="cd-tcp-port" placeholder="9100" min="1" max="65535" oninput="saveCashDrawerSettingsFromUI()">
+          </div>
+          <div class="drawer-field">
+            <label for="cd-tcp-pin">Drawer Kick Pin</label>
+            <select id="cd-tcp-pin" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="0">0 — Pin 2 (0x00)</option>
+              <option value="1">1 — Pin 5 (0x01)</option>
+            </select>
+          </div>
+          <div class="drawer-field">
+            <label for="cd-bridge-url">Local AutoHotkey Bridge URL</label>
+            <input type="text" id="cd-bridge-url" placeholder="http://127.0.0.1:9191/kick" oninput="saveCashDrawerSettingsFromUI()">
+          </div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label class="cust-check" style="font-size:0.86rem; color:var(--text);">
+            <input type="checkbox" id="cd-tcp-blank-fallback" onchange="saveCashDrawerSettingsFromUI()">
+            Fall back to Blank Slip print if the AutoHotkey Bridge is unreachable
+          </label>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" onclick="testTcpDrawerKick()">Test TCP Drawer Kick</button>
+          <button type="button" class="btn-primary" style="background:#4b5563;" onclick="checkBridgeStatus({ silent: false })">Check Bridge Status</button>
+        </div>
+      </div>
+
+      <div class="drawer-subsection">
+        <h3>
+          <span>Web Serial COM Port Settings</span>
+          <span id="cd-serial-status-badge" class="status-badge">Disconnected</span>
+        </h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <button type="button" class="btn-primary" onclick="connectSerialPort({ auto: false })">Select / Connect COM Port</button>
+          <button type="button" class="btn-danger" id="cd-serial-disconnect-btn" onclick="disconnectSerialPort()" disabled>Disconnect</button>
+          <button type="button" class="btn-primary" style="background:#4b5563;" onclick="testSerialDrawerKick()">Test Serial Kick</button>
+        </div>
+        <div class="drawer-grid-2">
+          <div class="drawer-field">
+            <label for="cd-serial-baud">Baud Rate</label>
+            <select id="cd-serial-baud" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="9600">9600</option>
+              <option value="19200">19200</option>
+              <option value="38400">38400</option>
+              <option value="57600">57600</option>
+              <option value="115200">115200</option>
+            </select>
+          </div>
+          <div class="drawer-field">
+            <label for="cd-serial-databits">Data Bits</label>
+            <select id="cd-serial-databits" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="8">8</option>
+              <option value="7">7</option>
+            </select>
+          </div>
+          <div class="drawer-field">
+            <label for="cd-serial-stopbits">Stop Bits</label>
+            <select id="cd-serial-stopbits" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="1">1</option>
+              <option value="2">2</option>
+            </select>
+          </div>
+          <div class="drawer-field">
+            <label for="cd-serial-parity">Parity</label>
+            <select id="cd-serial-parity" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="none">none</option>
+              <option value="even">even</option>
+              <option value="odd">odd</option>
+            </select>
+          </div>
+          <div class="drawer-field">
+            <label for="cd-serial-flow">Flow Control</label>
+            <select id="cd-serial-flow" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="none">none</option>
+              <option value="hardware">hardware</option>
+            </select>
+          </div>
+          <div class="drawer-field">
+            <label for="cd-serial-pin">Drawer Kick Pin</label>
+            <select id="cd-serial-pin" onchange="saveCashDrawerSettingsFromUI()">
+              <option value="0">0 = Pin 2</option>
+              <option value="1">1 = Pin 5</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <h2>Backup, Restore &amp; Auto-CSV Files</h2>
       <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
@@ -742,10 +954,28 @@
   </div>
 </div>
 
-<!-- Hidden Print Area -->
+<!-- Hidden Print Area & Blank Slip Area -->
 <div id="print-area"></div>
+<div id="blank-slip-area">.</div>
+<div id="toast-container"></div>
 
 <script>
+  const defaultCashDrawerSettings = {
+    mode: "tcp",
+    autoKickOnCashSale: true,
+    printerIp: "192.168.2.140",
+    tcpPort: 9100,
+    pin: 0,
+    bridgeUrl: "http://127.0.0.1:9191/kick",
+    tcpBlankFallback: false,
+    serialBaudRate: 9600,
+    serialDataBits: 8,
+    serialStopBits: 1,
+    serialParity: "none",
+    serialFlowControl: "none",
+    serialPin: 0
+  };
+
   const defaultData = {
     shopName: "Lantean Systems",
     taxRate: 10.625,
@@ -762,11 +992,13 @@
       { id: 4, name: "Custom Labor / Part", type: "manual", price: 0 },
       { id: 5, name: "10% Discount", type: "disc_pct", price: 10 }
     ],
+    cashDrawer: Object.assign({}, defaultCashDrawerSettings),
     customers: [],
     history: []
   };
 
   let appData = Object.assign({}, defaultData, JSON.parse(localStorage.getItem('simplePOSData') || 'null'));
+  appData.cashDrawer = Object.assign({}, defaultCashDrawerSettings, appData.cashDrawer || {});
   if (!Array.isArray(appData.customers)) appData.customers = [];
   if (!Array.isArray(appData.history)) appData.history = [];
   if (!Array.isArray(appData.items)) appData.items = defaultData.items.slice();
@@ -781,6 +1013,9 @@
   let csvPermissionGranted = false;
   let customersCsvFileHandle = null;
   let customersCsvPermissionGranted = false;
+
+  let bridgeStatusState = 'unknown'; // 'unknown' | 'online' | 'offline'
+  let serialPort = null;
 
   const HISTORY_PAGE_SIZE = 50;
   let historyCurrentPage = 1;
@@ -1410,6 +1645,7 @@
     renderSettingsItems();
     renderHistory();
     await restoreSavedCsvHandles();
+    await initCashDrawer();
   }
 
   function switchTab(tab) {
@@ -1811,11 +2047,17 @@
       await writeCustomersToCSV();
     }
 
+    const wasCashSale = tx.tenderType === 'Cash';
+
     closeModal('checkout-modal');
     clearTicket();
 
     // Always show persistent on-screen receipt
     showReceiptModal(tx, shouldPrint, true);
+
+    if (wasCashSale && appData.cashDrawer && appData.cashDrawer.autoKickOnCashSale !== false) {
+      await openCashDrawer({ manual: false, skipBlankIfReceiptPrinting: shouldPrint });
+    }
   }
 
   function printCurrentPreview() {
@@ -2037,6 +2279,7 @@
       customersCsvFileName: appData.customersCsvFileName,
       receiptTop: appData.receiptTop,
       receiptBottom: appData.receiptBottom,
+      cashDrawer: appData.cashDrawer,
       items: appData.items
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -2061,6 +2304,9 @@
         if (imported.customersCsvFileName !== undefined) appData.customersCsvFileName = imported.customersCsvFileName;
         if (imported.receiptTop !== undefined) appData.receiptTop = imported.receiptTop;
         if (imported.receiptBottom !== undefined) appData.receiptBottom = imported.receiptBottom;
+        if (imported.cashDrawer && typeof imported.cashDrawer === 'object') {
+          appData.cashDrawer = Object.assign({}, defaultCashDrawerSettings, imported.cashDrawer);
+        }
         if (Array.isArray(imported.items)) appData.items = imported.items;
 
         saveData();
@@ -2272,6 +2518,450 @@
 
   function closeModal(id) {
     document.getElementById(id).classList.remove('active');
+  }
+
+  // --- Cash Drawer Settings, AutoHotkey v2 TCP Bridge, Web Serial & Blank Slip ---
+  function showToast(message, type = 'info', duration = 4500) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+      <span>${escapeHtml(message)}</span>
+      <button class="toast-close" aria-label="Close" onclick="this.parentElement.remove()">&times;</button>
+    `;
+    container.appendChild(toast);
+    if (duration > 0) {
+      setTimeout(() => {
+        if (toast.parentElement) toast.remove();
+      }, duration);
+    }
+  }
+
+  function goToDrawerSettings() {
+    switchTab('settings');
+    const card = document.getElementById('cash-drawer-settings-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function getDrawerSettings() {
+    appData.cashDrawer = Object.assign({}, defaultCashDrawerSettings, appData.cashDrawer || {});
+    return appData.cashDrawer;
+  }
+
+  function populateCashDrawerUI() {
+    const cd = getDrawerSettings();
+    const autoCheck = document.getElementById('cd-auto-cash-sale');
+    if (autoCheck) autoCheck.checked = cd.autoKickOnCashSale !== false;
+
+    document.querySelectorAll('input[name="cd-mode"]').forEach(radio => {
+      radio.checked = radio.value === cd.mode;
+    });
+    document.querySelectorAll('#cd-mode-group .drawer-mode-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.mode === cd.mode);
+    });
+
+    const ipEl = document.getElementById('cd-printer-ip');
+    const portEl = document.getElementById('cd-tcp-port');
+    const pinEl = document.getElementById('cd-tcp-pin');
+    const bridgeEl = document.getElementById('cd-bridge-url');
+    const fallbackEl = document.getElementById('cd-tcp-blank-fallback');
+    if (ipEl) ipEl.value = cd.printerIp;
+    if (portEl) portEl.value = cd.tcpPort;
+    if (pinEl) pinEl.value = String(cd.pin);
+    if (bridgeEl) bridgeEl.value = cd.bridgeUrl;
+    if (fallbackEl) fallbackEl.checked = !!cd.tcpBlankFallback;
+
+    const baudEl = document.getElementById('cd-serial-baud');
+    const dataEl = document.getElementById('cd-serial-databits');
+    const stopEl = document.getElementById('cd-serial-stopbits');
+    const parityEl = document.getElementById('cd-serial-parity');
+    const flowEl = document.getElementById('cd-serial-flow');
+    const sPinEl = document.getElementById('cd-serial-pin');
+    if (baudEl) baudEl.value = String(cd.serialBaudRate);
+    if (dataEl) dataEl.value = String(cd.serialDataBits);
+    if (stopEl) stopEl.value = String(cd.serialStopBits);
+    if (parityEl) parityEl.value = cd.serialParity;
+    if (flowEl) flowEl.value = cd.serialFlowControl;
+    if (sPinEl) sPinEl.value = String(cd.serialPin);
+
+    updateCashDrawerUI();
+  }
+
+  function saveCashDrawerSettingsFromUI() {
+    const cd = getDrawerSettings();
+    const selectedRadio = document.querySelector('input[name="cd-mode"]:checked');
+    if (selectedRadio) cd.mode = selectedRadio.value;
+    cd.autoKickOnCashSale = document.getElementById('cd-auto-cash-sale').checked;
+    cd.printerIp = document.getElementById('cd-printer-ip').value.trim() || '192.168.2.140';
+    cd.tcpPort = parseInt(document.getElementById('cd-tcp-port').value, 10) || 9100;
+    cd.pin = parseInt(document.getElementById('cd-tcp-pin').value, 10) === 1 ? 1 : 0;
+    cd.bridgeUrl = document.getElementById('cd-bridge-url').value.trim() || 'http://127.0.0.1:9191/kick';
+    cd.tcpBlankFallback = document.getElementById('cd-tcp-blank-fallback').checked;
+
+    cd.serialBaudRate = parseInt(document.getElementById('cd-serial-baud').value, 10) || 9600;
+    cd.serialDataBits = parseInt(document.getElementById('cd-serial-databits').value, 10) === 7 ? 7 : 8;
+    cd.serialStopBits = parseInt(document.getElementById('cd-serial-stopbits').value, 10) === 2 ? 2 : 1;
+    cd.serialParity = document.getElementById('cd-serial-parity').value || 'none';
+    cd.serialFlowControl = document.getElementById('cd-serial-flow').value || 'none';
+    cd.serialPin = parseInt(document.getElementById('cd-serial-pin').value, 10) === 1 ? 1 : 0;
+
+    saveData();
+    updateCashDrawerUI();
+  }
+
+  async function onDrawerModeChange(mode) {
+    const cd = getDrawerSettings();
+    cd.mode = mode;
+    document.querySelectorAll('#cd-mode-group .drawer-mode-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.mode === mode);
+    });
+    saveData();
+    updateCashDrawerUI();
+    if (mode === 'tcp') {
+      await checkBridgeStatus({ silent: true });
+    } else if ((mode === 'serial' || mode === 'serial-fallback') && !isSerialConnected()) {
+      await connectSerialPort({ auto: true });
+    }
+  }
+
+  function isSerialConnected() {
+    return !!(serialPort && serialPort.writable);
+  }
+
+  function updateCashDrawerUI() {
+    const cd = getDrawerSettings();
+    const headerPill = document.getElementById('drawer-status-pill');
+    const bridgeBadge = document.getElementById('cd-bridge-status-badge');
+    const serialBadge = document.getElementById('cd-serial-status-badge');
+    const disconnectBtn = document.getElementById('cd-serial-disconnect-btn');
+
+    if (bridgeBadge) {
+      if (bridgeStatusState === 'online') {
+        bridgeBadge.className = 'status-badge online';
+        bridgeBadge.innerText = 'Bridge Online';
+      } else if (bridgeStatusState === 'offline') {
+        bridgeBadge.className = 'status-badge offline';
+        bridgeBadge.innerText = 'Bridge Offline (Run cash-drawer-bridge.ahk)';
+      } else {
+        bridgeBadge.className = 'status-badge';
+        bridgeBadge.innerText = 'Not Checked';
+      }
+    }
+
+    const serialConnected = isSerialConnected();
+    if (serialBadge) {
+      if (serialConnected) {
+        serialBadge.className = 'status-badge online';
+        serialBadge.innerText = 'COM Port Connected';
+      } else {
+        serialBadge.className = 'status-badge offline';
+        serialBadge.innerText = 'Disconnected';
+      }
+    }
+    if (disconnectBtn) {
+      disconnectBtn.disabled = !serialConnected;
+    }
+
+    if (headerPill) {
+      if (cd.mode === 'tcp') {
+        const target = `${cd.printerIp}:${cd.tcpPort}`;
+        if (bridgeStatusState === 'online') {
+          headerPill.className = 'csv-pill linked';
+          headerPill.innerText = `● Drawer: Network TCP (${target}) · Bridge Ready`;
+        } else if (bridgeStatusState === 'offline') {
+          headerPill.className = 'csv-pill error';
+          headerPill.innerText = `● Drawer: Network TCP (${target}) · Bridge Offline`;
+        } else {
+          headerPill.className = 'csv-pill needs-perm';
+          headerPill.innerText = `● Drawer: Network TCP (${target}) · Not Checked`;
+        }
+      } else if (cd.mode === 'serial') {
+        if (serialConnected) {
+          headerPill.className = 'csv-pill linked';
+          headerPill.innerText = '● Drawer: COM Port Connected';
+        } else {
+          headerPill.className = 'csv-pill error';
+          headerPill.innerText = '● Drawer: COM Port Disconnected';
+        }
+      } else if (cd.mode === 'serial-fallback') {
+        if (serialConnected) {
+          headerPill.className = 'csv-pill linked';
+          headerPill.innerText = '● Drawer: COM Port Connected';
+        } else {
+          headerPill.className = 'csv-pill needs-perm';
+          headerPill.innerText = '● Drawer: COM Disconnected (Blank Slip Fallback)';
+        }
+      } else {
+        headerPill.className = 'csv-pill linked';
+        headerPill.innerText = '● Drawer: Blank Slip Mode';
+      }
+    }
+  }
+
+  function getBridgeStatusUrl(bridgeUrl) {
+    const raw = String(bridgeUrl || 'http://127.0.0.1:9191/kick').trim();
+    try {
+      const parsed = new URL(raw);
+      return `${parsed.origin}/status`;
+    } catch (e) {
+      const stripped = raw.replace(/\/kick\/?$/i, '').replace(/\/+$/, '');
+      return `${stripped}/status`;
+    }
+  }
+
+  async function checkBridgeStatus({ silent = false } = {}) {
+    const cd = getDrawerSettings();
+    const statusUrl = getBridgeStatusUrl(cd.bridgeUrl);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 2500);
+    try {
+      const res = await fetch(statusUrl, {
+        method: 'GET',
+        mode: 'cors',
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data && data.ok === true) {
+        bridgeStatusState = 'online';
+        updateCashDrawerUI();
+        if (!silent) showToast('AutoHotkey Cash Drawer Bridge is online.', 'success');
+        return true;
+      }
+      throw new Error('Unexpected status response');
+    } catch (err) {
+      clearTimeout(timeoutId);
+      bridgeStatusState = 'offline';
+      updateCashDrawerUI();
+      if (!silent) {
+        showToast('Bridge Offline — Make sure cash-drawer-bridge.ahk is running on Windows.', 'error');
+      }
+      return false;
+    }
+  }
+
+  async function kickDrawerTcp() {
+    const cd = getDrawerSettings();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    try {
+      const res = await fetch(cd.bridgeUrl, {
+        method: 'POST',
+        mode: 'cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ip: cd.printerIp,
+          port: Number(cd.tcpPort) || 9100,
+          pin: Number(cd.pin) === 1 ? 1 : 0,
+          t1: 25,
+          t2: 250
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (res.ok && data && data.ok === true) {
+        bridgeStatusState = 'online';
+        updateCashDrawerUI();
+        return { ok: true };
+      }
+      const errMsg = (data && data.error) ? data.error : `Bridge returned HTTP ${res.status}`;
+      return { ok: false, error: errMsg, bridgeReachable: true };
+    } catch (err) {
+      clearTimeout(timeoutId);
+      bridgeStatusState = 'offline';
+      updateCashDrawerUI();
+      return { ok: false, error: err && err.message ? err.message : 'Bridge unreachable', bridgeReachable: false };
+    }
+  }
+
+  async function testTcpDrawerKick() {
+    saveCashDrawerSettingsFromUI();
+    const result = await kickDrawerTcp();
+    if (result.ok) {
+      showToast('TCP cash drawer kick sent successfully!', 'success');
+    } else {
+      showToast(`TCP Drawer Kick failed: ${result.error}`, 'error');
+    }
+  }
+
+  async function openSerialPortHandle(port) {
+    const cd = getDrawerSettings();
+    if (!port.readable && !port.writable) {
+      await port.open({
+        baudRate: Number(cd.serialBaudRate) || 9600,
+        dataBits: Number(cd.serialDataBits) === 7 ? 7 : 8,
+        stopBits: Number(cd.serialStopBits) === 2 ? 2 : 1,
+        parity: cd.serialParity || 'none',
+        flowControl: cd.serialFlowControl || 'none'
+      });
+    }
+    serialPort = port;
+    updateCashDrawerUI();
+  }
+
+  async function connectSerialPort({ auto = false } = {}) {
+    if (!('serial' in navigator)) {
+      if (!auto) {
+        showToast('Web Serial API is not available in this browser. Use Edge, Chrome, or Vivaldi over HTTPS/localhost.', 'error');
+      }
+      return false;
+    }
+    try {
+      if (auto) {
+        const ports = await navigator.serial.getPorts();
+        if (!ports || ports.length === 0) {
+          updateCashDrawerUI();
+          return false;
+        }
+        await openSerialPortHandle(ports[0]);
+        return true;
+      } else {
+        const port = await navigator.serial.requestPort();
+        if (serialPort && serialPort !== port) {
+          try { await serialPort.close(); } catch (e) {}
+        }
+        await openSerialPortHandle(port);
+        showToast('COM Port connected for cash drawer.', 'success');
+        return true;
+      }
+    } catch (err) {
+      if (!auto && err && err.name !== 'NotFoundError') {
+        showToast(`COM Port error: ${err.message || err}`, 'error');
+      }
+      updateCashDrawerUI();
+      return false;
+    }
+  }
+
+  async function disconnectSerialPort() {
+    if (serialPort) {
+      try { await serialPort.close(); } catch (e) {}
+      serialPort = null;
+    }
+    updateCashDrawerUI();
+    showToast('COM Port disconnected.', 'info');
+  }
+
+  async function kickDrawerSerial() {
+    if (!isSerialConnected()) {
+      return { ok: false, error: 'COM Port is not connected.' };
+    }
+    const cd = getDrawerSettings();
+    const pin = Number(cd.serialPin) === 1 ? 1 : 0;
+    const kickBytes = new Uint8Array([0x1B, 0x70, pin, 0x19, 0xFA]);
+    const writer = serialPort.writable.getWriter();
+    try {
+      await writer.write(kickBytes);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Serial write failed' };
+    } finally {
+      writer.releaseLock();
+    }
+  }
+
+  async function testSerialDrawerKick() {
+    saveCashDrawerSettingsFromUI();
+    const res = await kickDrawerSerial();
+    if (res.ok) {
+      showToast('Serial cash drawer kick sent successfully!', 'success');
+    } else {
+      showToast(`Serial Drawer Kick failed: ${res.error}`, 'error');
+    }
+  }
+
+  function triggerBlankSlipPrint() {
+    document.body.classList.add('printing-blank-slip');
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      document.body.classList.remove('printing-blank-slip');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(cleanup, 3000);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  }
+
+  async function openCashDrawer({ manual = false, skipBlankIfReceiptPrinting = false } = {}) {
+    const cd = getDrawerSettings();
+
+    if (cd.mode === 'tcp') {
+      const result = await kickDrawerTcp();
+      if (result.ok) {
+        if (manual) showToast('Cash drawer opened via Network TCP.', 'success');
+        return true;
+      }
+      if (cd.tcpBlankFallback) {
+        if (!skipBlankIfReceiptPrinting) {
+          showToast('AutoHotkey bridge unreachable — falling back to Blank Slip print.', 'warn');
+          triggerBlankSlipPrint();
+        }
+        return true;
+      }
+      showToast(`Cash Drawer TCP failed (${result.error}). Check cash-drawer-bridge.ahk or enable Blank Slip fallback in Settings.`, 'error', 6000);
+      return false;
+    }
+
+    if (cd.mode === 'serial') {
+      const result = await kickDrawerSerial();
+      if (result.ok) {
+        if (manual) showToast('Cash drawer opened via COM Port.', 'success');
+        return true;
+      }
+      showToast(`Cash Drawer Serial failed: ${result.error}`, 'error');
+      return false;
+    }
+
+    if (cd.mode === 'serial-fallback') {
+      if (isSerialConnected()) {
+        const result = await kickDrawerSerial();
+        if (result.ok) {
+          if (manual) showToast('Cash drawer opened via COM Port.', 'success');
+          return true;
+        }
+      }
+      if (!skipBlankIfReceiptPrinting) {
+        if (manual) showToast('COM Port disconnected — printing Blank Slip fallback.', 'warn');
+        triggerBlankSlipPrint();
+      }
+      return true;
+    }
+
+    // cd.mode === 'blank'
+    if (!skipBlankIfReceiptPrinting) {
+      triggerBlankSlipPrint();
+    }
+    return true;
+  }
+
+  async function initCashDrawer() {
+    populateCashDrawerUI();
+    if ('serial' in navigator && !window._serialDisconnectBound) {
+      window._serialDisconnectBound = true;
+      navigator.serial.addEventListener('disconnect', (event) => {
+        if (serialPort && event.target === serialPort) {
+          serialPort = null;
+          updateCashDrawerUI();
+          showToast('Cash drawer COM port was disconnected.', 'warn');
+        }
+      });
+    }
+    const cd = getDrawerSettings();
+    if (cd.mode === 'tcp') {
+      await checkBridgeStatus({ silent: true });
+    } else if (cd.mode === 'serial' || cd.mode === 'serial-fallback') {
+      await connectSerialPort({ auto: true });
+    }
   }
 
   init();
