@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simple-cash-register-v3';
+const CACHE_NAME = 'simple-cash-register-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
