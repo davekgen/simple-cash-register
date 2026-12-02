@@ -432,14 +432,16 @@
   .receipt-paper {
     background: #ffffff;
     color: #000000;
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 13px;
+    font-family: 'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif;
+    font-size: var(--r-items-size, 9.5pt);
+    font-weight: var(--r-items-weight, 500);
+    line-height: 1.3;
     padding: 18px;
     border-radius: 4px;
     border: 1px solid #ccc;
     box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     margin: 10px auto;
-    max-width: 320px;
+    max-width: 340px;
   }
   .r-center { text-align: center; }
   .r-left { text-align: left; }
@@ -448,6 +450,90 @@
   .r-bold { font-weight: bold; }
   .r-cust, .r-date { font-size: 11px; }
   .r-total { font-size: 14px; }
+
+  .receipt-paper .r-sec-hero,
+  #print-area .r-sec-hero {
+    font-size: var(--r-hero-size, 14pt) !important;
+    font-weight: var(--r-hero-weight, 800) !important;
+    line-height: 1.18 !important;
+    margin-bottom: 2px !important;
+  }
+  .receipt-paper .r-sec-top,
+  #print-area .r-sec-top {
+    font-size: var(--r-top-size, 9.5pt) !important;
+    font-weight: var(--r-top-weight, 500) !important;
+    line-height: 1.3 !important;
+  }
+  .receipt-paper .r-sec-date,
+  #print-area .r-sec-date {
+    font-size: var(--r-date-size, 8.5pt) !important;
+    font-weight: var(--r-date-weight, 500) !important;
+  }
+  .receipt-paper .r-sec-customer,
+  #print-area .r-sec-customer {
+    font-size: var(--r-cust-size, 8.5pt) !important;
+    font-weight: var(--r-cust-weight, 500) !important;
+  }
+  .receipt-paper .r-sec-customer strong,
+  #print-area .r-sec-customer strong {
+    font-weight: inherit !important;
+  }
+  .receipt-paper .r-sec-items,
+  #print-area .r-sec-items {
+    font-size: var(--r-items-size, 9.5pt) !important;
+    font-weight: var(--r-items-weight, 500) !important;
+  }
+  .receipt-paper .r-sec-subtotal,
+  #print-area .r-sec-subtotal {
+    font-size: var(--r-subtotal-size, 9.5pt) !important;
+    font-weight: var(--r-subtotal-weight, 500) !important;
+  }
+  .receipt-paper .r-sec-total,
+  #print-area .r-sec-total {
+    font-size: var(--r-total-size, 11pt) !important;
+    font-weight: var(--r-total-weight, 700) !important;
+  }
+  .receipt-paper .r-sec-tender,
+  #print-area .r-sec-tender {
+    font-size: var(--r-tender-size, 9.5pt) !important;
+    font-weight: var(--r-tender-weight, 500) !important;
+  }
+  .receipt-paper .r-sec-footer,
+  #print-area .r-sec-footer {
+    font-size: var(--r-footer-size, 9.5pt) !important;
+    font-weight: var(--r-footer-weight, 500) !important;
+  }
+
+  /* Receipt Typography Settings Grid */
+  .receipt-style-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 0.88rem;
+  }
+  .receipt-style-table th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .receipt-style-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .receipt-style-table tr:last-child td { border-bottom: none; }
+  .receipt-size-input {
+    width: 82px;
+    padding: 6px 8px;
+    font-size: 0.88rem;
+  }
+  .receipt-weight-select {
+    padding: 6px 8px;
+    font-size: 0.88rem;
+    min-width: 165px;
+  }
 
   /* Hidden Print Receipt Area */
   #print-area, #blank-slip-area { display: none; }
@@ -504,8 +590,8 @@
       color: #000000 !important;
       background: #ffffff !important;
       font-family: 'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif !important;
-      font-size: 9.5pt !important;
-      font-weight: 500 !important;
+      font-size: var(--r-items-size, 9.5pt) !important;
+      font-weight: var(--r-items-weight, 500) !important;
       line-height: 1.3 !important;
       -webkit-font-smoothing: none !important;
     }
@@ -529,18 +615,6 @@
     #print-area .r-line {
       border-top: 1px dashed #000000 !important;
       margin: 6px 0 !important;
-    }
-    #print-area .r-bold {
-      font-weight: 700 !important;
-    }
-    #print-area .r-cust,
-    #print-area .r-date {
-      font-size: 8.5pt !important;
-      font-weight: 500 !important;
-    }
-    #print-area .r-total {
-      font-size: 11pt !important;
-      font-weight: 700 !important;
     }
   }
 </style>
@@ -719,9 +793,16 @@
 
     <div class="card">
       <h2>Receipt Customization</h2>
+      <div class="form-row" style="align-items:flex-start;">
+        <label style="width:160px; padding-top:8px;">Hero Header:</label>
+        <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+          <textarea id="set-receipt-hero" rows="2" placeholder="Business Name (Optional Hero Title)"></textarea>
+          <span style="font-size:0.78rem; color:var(--muted);">Prints directly above Top Header with no divider line so both read as one header block.</span>
+        </div>
+      </div>
       <div class="form-row">
         <label style="width:160px;">Top Header:</label>
-        <textarea id="set-receipt-top" rows="3" placeholder="Business Name&#10;Address / Phone&#10;Website"></textarea>
+        <textarea id="set-receipt-top" rows="3" placeholder="Address / Phone&#10;Website / Tagline"></textarea>
       </div>
       <div class="form-row">
         <label style="width:160px;">Bottom Footer:</label>
@@ -734,7 +815,19 @@
           Print customer details on receipts by default (when entered)
         </label>
       </div>
-      <button class="btn-primary" onclick="saveGeneralSettings()">Save Receipt Settings</button>
+
+      <div class="drawer-subsection" style="margin-top:14px; margin-bottom:14px;">
+        <h3>
+          <span>Section Font Sizes &amp; Darkness</span>
+          <button type="button" class="page-btn" onclick="resetReceiptStyles()">Reset Defaults</button>
+        </h3>
+        <div id="receipt-style-controls"></div>
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn-primary" onclick="saveGeneralSettings()">Save Receipt Settings</button>
+        <button type="button" class="btn btn-drawer" style="padding:9px 15px; border-radius:6px; font-weight:600; font-size:0.9rem; cursor:pointer;" onclick="previewSampleReceipt()">Preview Sample Receipt</button>
+      </div>
     </div>
 
     <div class="card">
@@ -1100,6 +1193,54 @@
     return merged;
   }
 
+  const defaultReceiptStyles = {
+    hero:        { size: 14,  weight: 800 },
+    topHeader:   { size: 9.5, weight: 500 },
+    date:        { size: 8.5, weight: 500 },
+    customer:    { size: 8.5, weight: 500 },
+    items:       { size: 9.5, weight: 500 },
+    subtotalTax: { size: 9.5, weight: 500 },
+    total:       { size: 11,  weight: 700 },
+    tender:      { size: 9.5, weight: 500 },
+    footer:      { size: 9.5, weight: 500 }
+  };
+
+  const RECEIPT_SECTION_META = [
+    { key: 'hero',        label: 'Hero Header',                  cssVar: 'hero' },
+    { key: 'topHeader',   label: 'Top Header',                   cssVar: 'top' },
+    { key: 'date',        label: 'Date / Time',                  cssVar: 'date' },
+    { key: 'customer',    label: 'Customer Info',                cssVar: 'cust' },
+    { key: 'items',       label: 'Line Items',                   cssVar: 'items' },
+    { key: 'subtotalTax', label: 'Subtotal / Discount / Tax',    cssVar: 'subtotal' },
+    { key: 'total',       label: 'Total',                        cssVar: 'total' },
+    { key: 'tender',      label: 'Tender / Check # / Change',    cssVar: 'tender' },
+    { key: 'footer',      label: 'Bottom Footer',                cssVar: 'footer' }
+  ];
+
+  const RECEIPT_DARKNESS_OPTIONS = [
+    { value: 400, label: 'Light / Normal (400)' },
+    { value: 500, label: 'Medium (500)' },
+    { value: 600, label: 'Semi-Bold (600)' },
+    { value: 700, label: 'Bold (700)' },
+    { value: 800, label: 'Extra-Bold (800)' },
+    { value: 900, label: 'Heavy / Darkest (900)' }
+  ];
+
+  function normalizeReceiptStyles(raw) {
+    const out = {};
+    RECEIPT_SECTION_META.forEach(({ key }) => {
+      const def = defaultReceiptStyles[key];
+      const src = (raw && raw[key]) ? raw[key] : {};
+      let size = parseFloat(src.size);
+      if (isNaN(size) || size < 6) size = def.size;
+      if (size > 36) size = 36;
+      let weight = parseInt(src.weight, 10);
+      if (![400, 500, 600, 700, 800, 900].includes(weight)) weight = def.weight;
+      out[key] = { size, weight };
+    });
+    return out;
+  }
+
   const defaultData = {
     shopName: "Lantean Systems",
     taxRate: 10.625,
@@ -1107,8 +1248,10 @@
     printCustomerDefault: true,
     csvFileName: "",
     customersCsvFileName: "",
+    receiptHero: "",
     receiptTop: "LANTEAN SYSTEMS\nComputer Repair & IT Services\nThank you for stopping by!",
     receiptBottom: "All sales final on software.\nThank you for your business!",
+    receiptStyles: normalizeReceiptStyles({}),
     items: [
       { id: 1, name: "OS Installation", type: "fixed", price: 125.00 },
       { id: 2, name: "PC Cleanup", type: "fixed", price: 125.00 },
@@ -1123,6 +1266,8 @@
 
   let appData = Object.assign({}, defaultData, JSON.parse(localStorage.getItem('simplePOSData') || 'null'));
   appData.cashDrawer = normalizeDrawerSettings(appData.cashDrawer);
+  appData.receiptHero = String(appData.receiptHero || '');
+  appData.receiptStyles = normalizeReceiptStyles(appData.receiptStyles);
   if (!Array.isArray(appData.customers)) appData.customers = [];
   if (!Array.isArray(appData.history)) appData.history = [];
   if (!Array.isArray(appData.items)) appData.items = defaultData.items.slice();
@@ -1774,10 +1919,15 @@
     document.getElementById('header-shop-name').innerText = appData.shopName;
     document.getElementById('set-shop-name').value = appData.shopName;
     document.getElementById('set-tax-rate').value = appData.taxRate;
+    document.getElementById('set-receipt-hero').value = appData.receiptHero || '';
     document.getElementById('set-receipt-top').value = appData.receiptTop;
     document.getElementById('set-receipt-bottom').value = appData.receiptBottom;
     document.getElementById('set-print-customer').checked = appData.printCustomerDefault !== false;
     document.getElementById('cust-print-check').checked = appData.printCustomerDefault !== false;
+
+    renderReceiptStyleControls();
+    applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
+    applyReceiptSectionStyles(document.getElementById('print-area'));
 
     renderItemsGrid();
     renderTicket();
@@ -2240,8 +2390,128 @@
     showReceiptModal(quoteTx, true, false);
   }
 
+  function applyReceiptSectionStyles(el) {
+    if (!el) return;
+    const styles = normalizeReceiptStyles(appData.receiptStyles);
+    RECEIPT_SECTION_META.forEach(({ key, cssVar }) => {
+      const cfg = styles[key];
+      el.style.setProperty(`--r-${cssVar}-size`, `${cfg.size}pt`);
+      el.style.setProperty(`--r-${cssVar}-weight`, String(cfg.weight));
+    });
+  }
+
+  function renderReceiptStyleControls() {
+    const container = document.getElementById('receipt-style-controls');
+    if (!container) return;
+    const styles = normalizeReceiptStyles(appData.receiptStyles);
+    const rowsHtml = RECEIPT_SECTION_META.map(({ key, label }) => {
+      const cfg = styles[key];
+      const weightOptions = RECEIPT_DARKNESS_OPTIONS.map(opt =>
+        `<option value="${opt.value}" ${Number(cfg.weight) === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+      ).join('');
+      return `
+        <tr>
+          <td><strong>${escapeHtml(label)}</strong></td>
+          <td>
+            <div style="display:flex; align-items:center; gap:5px;">
+              <input type="number" class="receipt-size-input" id="rs-size-${key}" value="${cfg.size}" step="0.5" min="6" max="36">
+              <span style="color:var(--muted); font-size:0.82rem;">pt</span>
+            </div>
+          </td>
+          <td>
+            <select class="receipt-weight-select" id="rs-weight-${key}">
+              ${weightOptions}
+            </select>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <div style="overflow-x:auto;">
+        <table class="receipt-style-table">
+          <thead>
+            <tr>
+              <th>Receipt Section</th>
+              <th>Font Size (pt)</th>
+              <th>Darkness / Weight</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function readReceiptStylesFromUI() {
+    const raw = {};
+    RECEIPT_SECTION_META.forEach(({ key }) => {
+      const sizeEl = document.getElementById(`rs-size-${key}`);
+      const weightEl = document.getElementById(`rs-weight-${key}`);
+      raw[key] = {
+        size: sizeEl ? parseFloat(sizeEl.value) : defaultReceiptStyles[key].size,
+        weight: weightEl ? parseInt(weightEl.value, 10) : defaultReceiptStyles[key].weight
+      };
+    });
+    return normalizeReceiptStyles(raw);
+  }
+
+  function resetReceiptStyles() {
+    appData.receiptStyles = normalizeReceiptStyles({});
+    renderReceiptStyleControls();
+    saveData();
+    applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
+    applyReceiptSectionStyles(document.getElementById('print-area'));
+    showToast('Receipt font sizes and darkness reset to defaults.', 'info');
+  }
+
+  function previewSampleReceipt() {
+    appData.receiptHero = document.getElementById('set-receipt-hero').value;
+    appData.receiptTop = document.getElementById('set-receipt-top').value;
+    appData.receiptBottom = document.getElementById('set-receipt-bottom').value;
+    appData.receiptStyles = readReceiptStylesFromUI();
+    const sampleTx = {
+      date: new Date().toLocaleString() + ' (SAMPLE)',
+      tenderType: 'Cash',
+      checkNumber: '',
+      customer: {
+        hasData: true,
+        printOnReceipt: true,
+        name: 'Alex Morgan',
+        phone: '(555) 234-5678',
+        email: 'alex@example.com',
+        address: '123 Main St'
+      },
+      items: [
+        { name: 'OS Installation', price: 125.00, qty: 1 },
+        { name: 'PC Cleanup', price: 125.00, qty: 1 }
+      ],
+      subtotal: 250.00,
+      discountLabel: '10% Discount',
+      discountAmount: 25.00,
+      tax: Number((225 * (appData.taxRate / 100)).toFixed(2)),
+      total: Number((225 * (1 + appData.taxRate / 100)).toFixed(2)),
+      tendered: 250.00,
+      change: Number((250 - 225 * (1 + appData.taxRate / 100)).toFixed(2))
+    };
+    showReceiptModal(sampleTx, false, false);
+  }
+
   function buildReceiptHTML(tx) {
-    const topHtml = escapeHtml(appData.receiptTop).replace(/\n/g, '<br>');
+    const heroRaw = String(appData.receiptHero || '').trim();
+    const heroHtml = heroRaw
+      ? `<div class="r-center r-sec-hero">${escapeHtml(heroRaw).replace(/\n/g, '<br>')}</div>`
+      : '';
+    const topRaw = String(appData.receiptTop || '').trim();
+    const topHtml = topRaw
+      ? `<div class="r-center r-sec-top">${escapeHtml(appData.receiptTop).replace(/\n/g, '<br>')}</div>`
+      : '';
+    const headerBlockHtml = (heroHtml || topHtml)
+      ? `${heroHtml}${topHtml}<div class="r-line"></div>`
+      : '';
+
     const bottomHtml = escapeHtml(appData.receiptBottom).replace(/\n/g, '<br>');
 
     let custHtml = '';
@@ -2252,11 +2522,11 @@
       if (tx.customer.email) lines.push(`Email: ${escapeHtml(tx.customer.email)}`);
       if (tx.customer.address) lines.push(`Addr: ${escapeHtml(tx.customer.address)}`);
       if (lines.length > 0) {
-        custHtml = `<div class="r-left r-cust">${lines.join('<br>')}</div><div class="r-line"></div>`;
+        custHtml = `<div class="r-left r-cust r-sec-customer">${lines.join('<br>')}</div><div class="r-line"></div>`;
       }
     }
 
-    const itemsHtml = tx.items.map(i => {
+    const itemsHtml = `<div class="r-sec-items">${tx.items.map(i => {
       const qtyPrefix = (i.qty && i.qty > 1) ? `${i.qty}x ` : '';
       const lineTotal = i.price * (i.qty || 1);
       return `
@@ -2265,7 +2535,7 @@
           <span>$${lineTotal.toFixed(2)}</span>
         </div>
       `;
-    }).join('');
+    }).join('')}</div>`;
 
     const discHtml = (tx.discountAmount && tx.discountAmount > 0) ? `
       <div class="r-row"><span>${escapeHtml(tx.discountLabel || 'Discount')}</span><span>-$${tx.discountAmount.toFixed(2)}</span></div>
@@ -2276,34 +2546,41 @@
       <div class="r-row"><span>Check #</span><span>${escapeHtml(tx.checkNumber)}</span></div>
     ` : '';
     const cashHtml = tx.tendered !== null ? `
-      <div class="r-row"><span>Tender Type</span><span>${escapeHtml(tenderType)}</span></div>
-      ${checkHtml}
-      <div class="r-row"><span>Amount Tendered</span><span>$${tx.tendered.toFixed(2)}</span></div>
-      <div class="r-row"><span>Change Due</span><span>$${tx.change.toFixed(2)}</span></div>
+      <div class="r-sec-tender">
+        <div class="r-row"><span>Tender Type</span><span>${escapeHtml(tenderType)}</span></div>
+        ${checkHtml}
+        <div class="r-row"><span>Amount Tendered</span><span>$${tx.tendered.toFixed(2)}</span></div>
+        <div class="r-row"><span>Change Due</span><span>$${tx.change.toFixed(2)}</span></div>
+      </div>
     ` : '';
 
     return `
-      <div class="r-center">${topHtml}</div>
-      <div class="r-line"></div>
-      <div class="r-center r-date">${escapeHtml(tx.date)}</div>
+      ${headerBlockHtml}
+      <div class="r-center r-date r-sec-date">${escapeHtml(tx.date)}</div>
       <div class="r-line"></div>
       ${custHtml}
       ${itemsHtml}
       <div class="r-line"></div>
-      <div class="r-row"><span>Subtotal</span><span>$${tx.subtotal.toFixed(2)}</span></div>
-      ${discHtml}
-      <div class="r-row"><span>Tax (${appData.taxRate}%)</span><span>$${tx.tax.toFixed(2)}</span></div>
-      <div class="r-row r-bold r-total"><span>TOTAL</span><span>$${tx.total.toFixed(2)}</span></div>
+      <div class="r-sec-subtotal">
+        <div class="r-row"><span>Subtotal</span><span>$${tx.subtotal.toFixed(2)}</span></div>
+        ${discHtml}
+        <div class="r-row"><span>Tax (${appData.taxRate}%)</span><span>$${tx.tax.toFixed(2)}</span></div>
+      </div>
+      <div class="r-row r-bold r-total r-sec-total"><span>TOTAL</span><span>$${tx.total.toFixed(2)}</span></div>
       ${cashHtml}
       <div class="r-line"></div>
-      <div class="r-center">${bottomHtml}</div>
+      <div class="r-center r-sec-footer">${bottomHtml}</div>
     `;
   }
 
   function showReceiptModal(tx, triggerPrint, isNewSale) {
     const html = buildReceiptHTML(tx);
-    document.getElementById('onscreen-receipt-container').innerHTML = html;
-    document.getElementById('print-area').innerHTML = html;
+    const onscreenEl = document.getElementById('onscreen-receipt-container');
+    const printEl = document.getElementById('print-area');
+    applyReceiptSectionStyles(onscreenEl);
+    applyReceiptSectionStyles(printEl);
+    onscreenEl.innerHTML = html;
+    printEl.innerHTML = html;
     document.getElementById('receipt-modal-badge').style.display = isNewSale ? 'inline' : 'none';
     document.getElementById('receipt-viewer-modal').classList.add('active');
 
@@ -2320,15 +2597,20 @@
   function saveGeneralSettings() {
     appData.shopName = document.getElementById('set-shop-name').value || "Simple Cash Register";
     appData.taxRate = parseFloat(document.getElementById('set-tax-rate').value) || 0;
+    appData.receiptHero = document.getElementById('set-receipt-hero').value;
     appData.receiptTop = document.getElementById('set-receipt-top').value;
     appData.receiptBottom = document.getElementById('set-receipt-bottom').value;
+    appData.receiptStyles = readReceiptStylesFromUI();
     appData.printCustomerDefault = document.getElementById('set-print-customer').checked;
     document.getElementById('cust-print-check').checked = appData.printCustomerDefault;
 
     saveData();
+    renderReceiptStyleControls();
+    applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
+    applyReceiptSectionStyles(document.getElementById('print-area'));
     document.getElementById('header-shop-name').innerText = appData.shopName;
     renderTicket();
-    alert("Settings saved!");
+    showToast("Settings saved!", "success");
   }
 
   function togglePriceInput() {
@@ -2442,8 +2724,10 @@
       printCustomerDefault: appData.printCustomerDefault,
       csvFileName: appData.csvFileName,
       customersCsvFileName: appData.customersCsvFileName,
+      receiptHero: appData.receiptHero,
       receiptTop: appData.receiptTop,
       receiptBottom: appData.receiptBottom,
+      receiptStyles: appData.receiptStyles,
       cashDrawer: appData.cashDrawer,
       items: appData.items
     };
@@ -2467,8 +2751,12 @@
         if (imported.printCustomerDefault !== undefined) appData.printCustomerDefault = imported.printCustomerDefault;
         if (imported.csvFileName !== undefined) appData.csvFileName = imported.csvFileName;
         if (imported.customersCsvFileName !== undefined) appData.customersCsvFileName = imported.customersCsvFileName;
+        if (imported.receiptHero !== undefined) appData.receiptHero = String(imported.receiptHero || '');
         if (imported.receiptTop !== undefined) appData.receiptTop = imported.receiptTop;
         if (imported.receiptBottom !== undefined) appData.receiptBottom = imported.receiptBottom;
+        if (imported.receiptStyles && typeof imported.receiptStyles === 'object') {
+          appData.receiptStyles = normalizeReceiptStyles(imported.receiptStyles);
+        }
         if (imported.cashDrawer && typeof imported.cashDrawer === 'object') {
           appData.cashDrawer = normalizeDrawerSettings(imported.cashDrawer);
         }
