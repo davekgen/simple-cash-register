@@ -714,6 +714,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
         <h2 style="border:none; margin:0; padding:0;">Transaction History</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" id="history-lan-sync-btn" style="display:none; background:var(--green);" onclick="syncAllFromLan({ manual: true })">Sync Now</button>
           <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
           <button class="btn-primary" onclick="linkCsvFile()">Set History CSV</button>
           <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
@@ -727,7 +728,7 @@
         Customers CSV Status: <strong id="customers-csv-status">Not linked</strong> (<span id="customers-count-status">0 saved customers</span>)
       </p>
       <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
-        Tip: Use "Set Auto-Save Folder" to save and reconnect both History and Customers CSV files in the same folder with one click. Close CSV files in Excel or LibreOffice Calc before ringing up sales so Windows does not lock them.
+        Tip: Use "Set Auto-Save Folder" to save and reconnect both History and Customers CSV files in the same folder with one click (or enter a Shared LAN CSV Server URL in Settings to sync across multiple registers). Close CSV files in Excel or LibreOffice Calc before ringing up sales so Windows does not lock them.
       </p>
 
       <div class="history-search-row">
@@ -748,6 +749,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
         <h2 style="border:none; margin:0; padding:0;">Saved Customers</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" id="customers-lan-sync-btn" style="display:none; background:var(--green);" onclick="syncAllFromLan({ manual: true })">Sync Now</button>
           <button class="btn-primary" onclick="openCustomerEditModal(-1)">+ Add Customer</button>
           <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
           <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
@@ -862,6 +864,21 @@
 
     <div class="card">
       <h2>Backup, Restore &amp; Auto-CSV Files</h2>
+      <div class="drawer-subsection" style="margin-top:0; margin-bottom:14px;">
+        <h3 style="margin-bottom:8px;">
+          <span>Shared LAN CSV Server (Optional Multi-Register Sync)</span>
+          <span id="lan-csv-settings-badge" class="status-badge">Local CSV Mode</span>
+        </h3>
+        <p style="font-size:0.82rem; color:var(--muted); margin:0 0 10px 0;">
+          Enter the host PC's <code>CashDrawerBridge-FileServer.ahk</code> address (for example <code>http://192.168.2.100:9191</code>) to sync transactions and customers over your LAN. Leave blank to use local folder/file CSV saving.
+        </p>
+        <div class="form-row" style="margin-bottom:6px;">
+          <label for="set-lan-csv-url" style="min-width:190px;">Shared LAN CSV Server URL:</label>
+          <input type="text" id="set-lan-csv-url" placeholder="http://192.168.2.100:9191" onkeydown="if(event.key==='Enter') saveLanCsvUrl()">
+          <button type="button" class="btn-primary" onclick="saveLanCsvUrl()">Connect / Save LAN URL</button>
+          <button type="button" class="btn-primary" id="settings-lan-sync-btn" style="background:var(--green);" onclick="syncAllFromLan({ manual: true })">Sync Now</button>
+        </div>
+      </div>
       <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
         Export your shop settings, buttons, tax rate, and target CSV filenames to a JSON file to back up or transfer to another computer.
       </p>
@@ -1242,11 +1259,19 @@
     return out;
   }
 
+  function normalizeLanServerUrl(url) {
+    let raw = String(url || '').trim();
+    if (!raw) return '';
+    if (!/^https?:\/\//i.test(raw)) raw = 'http://' + raw;
+    return raw.replace(/\/+$/, '');
+  }
+
   const defaultData = {
     shopName: "Lantean Systems",
     taxRate: 10.625,
     theme: "dark",
     printCustomerDefault: true,
+    lanCsvServerUrl: "",
     csvFileName: "",
     customersCsvFileName: "",
     receiptHero: "",
@@ -1267,6 +1292,7 @@
 
   let appData = Object.assign({}, defaultData, JSON.parse(localStorage.getItem('simplePOSData') || 'null'));
   appData.cashDrawer = normalizeDrawerSettings(appData.cashDrawer);
+  appData.lanCsvServerUrl = normalizeLanServerUrl(appData.lanCsvServerUrl);
   appData.receiptHero = String(appData.receiptHero || '');
   appData.receiptStyles = normalizeReceiptStyles(appData.receiptStyles);
   if (!Array.isArray(appData.customers)) appData.customers = [];
@@ -1284,6 +1310,8 @@
   let customersCsvFileHandle = null;
   let customersCsvPermissionGranted = false;
 
+  let lanCsvStatusState = 'unknown'; // 'unknown' | 'connected' | 'offline' | 'locked'
+  let lanCsvQueue = Promise.resolve();
   let bridgeStatusState = 'unknown'; // 'unknown' | 'online' | 'offline'
   let serialPort = null;
 
@@ -1408,7 +1436,30 @@
     updateCsvStatusUI();
   }
 
+  function getLanCsvUrl() {
+    return normalizeLanServerUrl(appData.lanCsvServerUrl);
+  }
+
+  function enqueueLanCsvRequest(taskFn) {
+    const run = lanCsvQueue.then(taskFn, taskFn);
+    lanCsvQueue = run.catch(() => {});
+    return run;
+  }
+
+  function showLanLockBanner(filename) {
+    const banner = document.getElementById('lock-banner');
+    const bannerText = document.getElementById('lock-banner-text');
+    if (banner && bannerText) {
+      bannerText.innerText = `Warning: LAN CSV file "${filename}" is locked by another program on the host PC (e.g., LibreOffice Calc or Excel). Close it on the host PC to resume auto-saving!`;
+      banner.classList.add('active');
+    }
+  }
+
   async function handleCsvPillClick() {
+    if (getLanCsvUrl()) {
+      await syncAllFromLan({ manual: true });
+      return;
+    }
     if (csvDirectoryHandle && !csvDirectoryPermissionGranted) {
       try {
         const perm = await csvDirectoryHandle.requestPermission({ mode: 'readwrite' });
@@ -1549,74 +1600,144 @@
     const histStatus = document.getElementById('history-csv-status');
     const custStatus = document.getElementById('customers-csv-status');
     const custCountEl = document.getElementById('customers-count-status');
+    const custViewStatus = document.getElementById('customers-view-csv-status');
+    const custViewCount = document.getElementById('customers-view-count');
     const hint = document.getElementById('saved-csv-hint');
+    const lanBadge = document.getElementById('lan-csv-settings-badge');
+    const histSyncBtn = document.getElementById('history-lan-sync-btn');
+    const custSyncBtn = document.getElementById('customers-lan-sync-btn');
+    const lanUrl = getLanCsvUrl();
 
-    if (csvDirectoryHandle && csvDirectoryPermissionGranted && csvFileHandle && customersCsvFileHandle) {
-      pill.className = 'csv-pill linked';
-      pill.innerText = `● Auto-CSV: Folder (${csvFileHandle.name} & ${customersCsvFileHandle.name})`;
+    if (lanUrl) {
       custPill.style.display = 'none';
-    } else if (csvDirectoryHandle && !csvDirectoryPermissionGranted) {
-      pill.className = 'csv-pill needs-perm';
-      pill.innerText = `● Auto-CSV: Click to Unlock Folder (${csvDirectoryHandle.name})`;
-      custPill.style.display = 'none';
-    } else {
-      custPill.style.display = 'inline-flex';
-      if (csvFileHandle && csvPermissionGranted) {
+      if (histSyncBtn) histSyncBtn.style.display = 'inline-block';
+      if (custSyncBtn) custSyncBtn.style.display = 'inline-block';
+
+      let statusMsg = '';
+      let statusColor = 'var(--amber)';
+      let badgeClass = 'status-badge warn';
+      let badgeText = 'Connecting...';
+
+      if (lanCsvStatusState === 'connected') {
         pill.className = 'csv-pill linked';
-        pill.innerText = `● History CSV: ${csvFileHandle.name}`;
-      } else if (csvFileHandle && !csvPermissionGranted) {
-        pill.className = 'csv-pill needs-perm';
-        pill.innerText = `● History CSV: Click to Unlock (${csvFileHandle.name})`;
+        pill.innerText = '● LAN CSV: Connected';
+        pill.title = `Connected to Shared LAN CSV Server (${lanUrl}) — Click to Sync Now`;
+        statusMsg = `LAN CSV Connected (${lanUrl})`;
+        statusColor = 'var(--green)';
+        badgeClass = 'status-badge online';
+        badgeText = 'Connected';
+      } else if (lanCsvStatusState === 'locked') {
+        pill.className = 'csv-pill error';
+        pill.innerText = '● LAN CSV: File Locked';
+        pill.title = `Host CSV file locked (${lanUrl}) — Close Excel/Calc on host PC`;
+        statusMsg = `LAN CSV Locked (${lanUrl}) — Close CSV on host PC`;
+        statusColor = 'var(--red)';
+        badgeClass = 'status-badge offline';
+        badgeText = 'File Locked on Host';
+      } else if (lanCsvStatusState === 'offline') {
+        pill.className = 'csv-pill error';
+        pill.innerText = '● LAN CSV: Unreachable';
+        pill.title = `Cannot reach ${lanUrl} — Click to retry sync`;
+        statusMsg = `LAN Server Unreachable (${lanUrl}) — Using local data`;
+        statusColor = 'var(--red)';
+        badgeClass = 'status-badge offline';
+        badgeText = 'Unreachable';
       } else {
-        pill.className = 'csv-pill';
-        pill.innerText = '● History CSV: Not Linked';
+        pill.className = 'csv-pill needs-perm';
+        pill.innerText = '● LAN CSV: Connecting...';
+        pill.title = `Shared LAN CSV Server (${lanUrl}) — Click to Sync Now`;
+        statusMsg = `LAN CSV (${lanUrl}) — Connecting...`;
+        statusColor = 'var(--amber)';
+        badgeClass = 'status-badge warn';
+        badgeText = 'Connecting...';
+      }
+
+      histStatus.innerText = statusMsg;
+      histStatus.style.color = statusColor;
+      custStatus.innerText = statusMsg;
+      custStatus.style.color = statusColor;
+      if (custViewStatus) {
+        custViewStatus.innerText = statusMsg;
+        custViewStatus.style.color = statusColor;
+      }
+      if (lanBadge) {
+        lanBadge.className = badgeClass;
+        lanBadge.innerText = badgeText;
+      }
+    } else {
+      pill.title = 'Link or unlock auto-save CSV file(s) on disk';
+      if (histSyncBtn) histSyncBtn.style.display = 'none';
+      if (custSyncBtn) custSyncBtn.style.display = 'none';
+      if (lanBadge) {
+        lanBadge.className = 'status-badge';
+        lanBadge.innerText = 'Local CSV Mode';
+      }
+
+      if (csvDirectoryHandle && csvDirectoryPermissionGranted && csvFileHandle && customersCsvFileHandle) {
+        pill.className = 'csv-pill linked';
+        pill.innerText = `● Auto-CSV: Folder (${csvFileHandle.name} & ${customersCsvFileHandle.name})`;
+        custPill.style.display = 'none';
+      } else if (csvDirectoryHandle && !csvDirectoryPermissionGranted) {
+        pill.className = 'csv-pill needs-perm';
+        pill.innerText = `● Auto-CSV: Click to Unlock Folder (${csvDirectoryHandle.name})`;
+        custPill.style.display = 'none';
+      } else {
+        custPill.style.display = 'inline-flex';
+        if (csvFileHandle && csvPermissionGranted) {
+          pill.className = 'csv-pill linked';
+          pill.innerText = `● History CSV: ${csvFileHandle.name}`;
+        } else if (csvFileHandle && !csvPermissionGranted) {
+          pill.className = 'csv-pill needs-perm';
+          pill.innerText = `● History CSV: Click to Unlock (${csvFileHandle.name})`;
+        } else {
+          pill.className = 'csv-pill';
+          pill.innerText = '● History CSV: Not Linked';
+        }
+
+        if (customersCsvFileHandle && customersCsvPermissionGranted) {
+          custPill.className = 'csv-pill linked';
+          custPill.innerText = `● Customers CSV: ${customersCsvFileHandle.name}`;
+        } else if (customersCsvFileHandle && !customersCsvPermissionGranted) {
+          custPill.className = 'csv-pill needs-perm';
+          custPill.innerText = `● Customers CSV: Click to Unlock (${customersCsvFileHandle.name})`;
+        } else {
+          custPill.className = 'csv-pill';
+          custPill.innerText = '● Customers CSV: Not Linked';
+        }
+      }
+
+      if (csvFileHandle && csvPermissionGranted) {
+        histStatus.innerText = `Active & Linked (${csvFileHandle.name})`;
+        histStatus.style.color = 'var(--green)';
+      } else if ((csvDirectoryHandle && !csvDirectoryPermissionGranted) || (csvFileHandle && !csvPermissionGranted)) {
+        const targetName = (csvFileHandle && csvFileHandle.name) || appData.csvFileName || 'History CSV';
+        histStatus.innerText = `Remembered (${targetName}) — Click the amber badge at top to unlock`;
+        histStatus.style.color = 'var(--amber)';
+      } else {
+        histStatus.innerText = appData.csvFileName
+          ? `Not linked yet (Last file: ${appData.csvFileName})`
+          : 'Not linked';
+        histStatus.style.color = 'var(--muted)';
       }
 
       if (customersCsvFileHandle && customersCsvPermissionGranted) {
-        custPill.className = 'csv-pill linked';
-        custPill.innerText = `● Customers CSV: ${customersCsvFileHandle.name}`;
-      } else if (customersCsvFileHandle && !customersCsvPermissionGranted) {
-        custPill.className = 'csv-pill needs-perm';
-        custPill.innerText = `● Customers CSV: Click to Unlock (${customersCsvFileHandle.name})`;
+        custStatus.innerText = `Active & Linked (${customersCsvFileHandle.name})`;
+        custStatus.style.color = 'var(--green)';
+      } else if ((csvDirectoryHandle && !csvDirectoryPermissionGranted) || (customersCsvFileHandle && !customersCsvPermissionGranted)) {
+        const targetName = (customersCsvFileHandle && customersCsvFileHandle.name) || appData.customersCsvFileName || 'Customers CSV';
+        custStatus.innerText = `Remembered (${targetName}) — Click the amber badge at top to unlock`;
+        custStatus.style.color = 'var(--amber)';
       } else {
-        custPill.className = 'csv-pill';
-        custPill.innerText = '● Customers CSV: Not Linked';
+        custStatus.innerText = appData.customersCsvFileName
+          ? `Not linked yet (Last file: ${appData.customersCsvFileName})`
+          : 'Not linked';
+        custStatus.style.color = 'var(--muted)';
       }
-    }
 
-    if (csvFileHandle && csvPermissionGranted) {
-      histStatus.innerText = `Active & Linked (${csvFileHandle.name})`;
-      histStatus.style.color = 'var(--green)';
-    } else if ((csvDirectoryHandle && !csvDirectoryPermissionGranted) || (csvFileHandle && !csvPermissionGranted)) {
-      const targetName = (csvFileHandle && csvFileHandle.name) || appData.csvFileName || 'History CSV';
-      histStatus.innerText = `Remembered (${targetName}) — Click the amber badge at top to unlock`;
-      histStatus.style.color = 'var(--amber)';
-    } else {
-      histStatus.innerText = appData.csvFileName
-        ? `Not linked yet (Last file: ${appData.csvFileName})`
-        : 'Not linked';
-      histStatus.style.color = 'var(--muted)';
-    }
-
-    if (customersCsvFileHandle && customersCsvPermissionGranted) {
-      custStatus.innerText = `Active & Linked (${customersCsvFileHandle.name})`;
-      custStatus.style.color = 'var(--green)';
-    } else if ((csvDirectoryHandle && !csvDirectoryPermissionGranted) || (customersCsvFileHandle && !customersCsvPermissionGranted)) {
-      const targetName = (customersCsvFileHandle && customersCsvFileHandle.name) || appData.customersCsvFileName || 'Customers CSV';
-      custStatus.innerText = `Remembered (${targetName}) — Click the amber badge at top to unlock`;
-      custStatus.style.color = 'var(--amber)';
-    } else {
-      custStatus.innerText = appData.customersCsvFileName
-        ? `Not linked yet (Last file: ${appData.customersCsvFileName})`
-        : 'Not linked';
-      custStatus.style.color = 'var(--muted)';
-    }
-
-    const custViewStatus = document.getElementById('customers-view-csv-status');
-    const custViewCount = document.getElementById('customers-view-count');
-    if (custViewStatus) {
-      custViewStatus.innerText = custStatus.innerText;
-      custViewStatus.style.color = custStatus.style.color;
+      if (custViewStatus) {
+        custViewStatus.innerText = custStatus.innerText;
+        custViewStatus.style.color = custStatus.style.color;
+      }
     }
 
     if (custCountEl || custViewCount) {
@@ -1627,6 +1748,7 @@
     }
 
     const hints = [];
+    if (lanUrl) hints.push(`Shared LAN CSV Server: ${lanUrl}`);
     if (appData.csvFileName) hints.push(`History CSV: ${appData.csvFileName}`);
     if (appData.customersCsvFileName) hints.push(`Customers CSV: ${appData.customersCsvFileName}`);
     hint.innerText = hints.join('  |  ');
@@ -1767,7 +1889,136 @@
     if (changed) saveData();
   }
 
-  async function syncCustomersWithCsv() {
+  function mergeCustomersCsvText(csvText) {
+    let diskCount = 0;
+    if (csvText && csvText.trim().length > 0) {
+      const rows = parseCsvText(csvText);
+      if (rows.length > 0) {
+        const firstRowJoined = rows[0].join(',').toLowerCase();
+        const startIdx = firstRowJoined.includes('name') && (firstRowJoined.includes('phone') || firstRowJoined.includes('email')) ? 1 : 0;
+        for (let i = startIdx; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.every(cell => !String(cell || '').trim())) continue;
+          diskCount++;
+          upsertCustomer({
+            name: r[0] || '',
+            phone: r[1] || '',
+            email: r[2] || '',
+            address: r[3] || ''
+          }, r[4] || '', true);
+        }
+        saveData();
+      }
+    }
+    return diskCount;
+  }
+
+  function parseHistoryItemsStr(itemsStr) {
+    const raw = String(itemsStr || '').trim();
+    if (!raw) return [];
+    return raw.split(/\s+\|\s+/).map(part => {
+      const trimmed = part.trim();
+      const match = trimmed.match(/^(?:(\d+)x\s+)?(.+?)\s*\(\$([\d,.]+)\)$/);
+      if (match) {
+        const qty = match[1] ? Math.max(1, parseInt(match[1], 10) || 1) : 1;
+        const name = match[2].trim();
+        const lineTotal = parseFloat(match[3].replace(/,/g, '')) || 0;
+        const price = qty > 0 ? (lineTotal / qty) : lineTotal;
+        return { name, price, qty };
+      }
+      return { name: trimmed, price: 0, qty: 1 };
+    }).filter(i => i.name);
+  }
+
+  function getTxItemsCsvString(tx) {
+    return (tx.items || []).map(i => `${i.qty > 1 ? i.qty + 'x ' : ''}${i.name} ($${((i.price || 0) * (i.qty || 1)).toFixed(2)})`).join(' | ');
+  }
+
+  function getTxSignature(tx) {
+    const c = tx.customer || {};
+    return [
+      String(tx.date || '').trim(),
+      String(c.name || '').trim(),
+      getTxItemsCsvString(tx),
+      Number(tx.total || 0).toFixed(2),
+      String(tx.tenderType || 'Cash').trim(),
+      String(tx.checkNumber || '').trim()
+    ].join('||');
+  }
+
+  async function lanCsvFetch(path, options = {}) {
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) throw new Error('No LAN CSV URL configured');
+    const controller = new AbortController();
+    const timeoutMs = options.timeoutMs || 6000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const fetchOpts = {
+        method: options.method || 'GET',
+        mode: 'cors',
+        cache: 'no-store',
+        signal: controller.signal
+      };
+      if (options.headers) fetchOpts.headers = options.headers;
+      if (options.body !== undefined) fetchOpts.body = options.body;
+      const res = await fetch(`${lanUrl}${path}`, fetchOpts);
+      clearTimeout(timeoutId);
+      return res;
+    } catch (err) {
+      clearTimeout(timeoutId);
+      throw err;
+    }
+  }
+
+  async function syncCustomersWithCsv({ silent = false } = {}) {
+    const lanUrl = getLanCsvUrl();
+    if (lanUrl) {
+      return enqueueLanCsvRequest(async () => {
+        try {
+          const res = await lanCsvFetch('/csv/customers', { method: 'GET' });
+          if (res.status === 500) {
+            lanCsvStatusState = 'locked';
+            showLanLockBanner('register-customers.csv');
+            updateCsvStatusUI();
+            return false;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const existingText = await res.text();
+          const diskCount = mergeCustomersCsvText(existingText);
+          if (diskCount === 0 && appData.customers.length > 0) {
+            let csv = CUSTOMERS_CSV_HEADER;
+            appData.customers.forEach(c => { csv += buildCustomerCsvRow(c); });
+            const postRes = await lanCsvFetch('/csv/customers', {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+              body: csv,
+              timeoutMs: 8000
+            });
+            if (postRes.status === 500) {
+              lanCsvStatusState = 'locked';
+              showLanLockBanner('register-customers.csv');
+              updateCsvStatusUI();
+              return false;
+            }
+            if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
+          }
+          lanCsvStatusState = 'connected';
+          dismissLockBanner();
+          renderCustomers();
+          updateCsvStatusUI();
+          return true;
+        } catch (err) {
+          console.error('LAN Customers CSV sync failed:', err);
+          lanCsvStatusState = 'offline';
+          updateCsvStatusUI();
+          if (!silent) {
+            showToast(`LAN CSV server unreachable (${lanUrl}). Working with local customer list.`, 'warn');
+          }
+          return false;
+        }
+      });
+    }
+
     if (!customersCsvFileHandle) return;
     try {
       if (!customersCsvPermissionGranted) {
@@ -1781,27 +2032,7 @@
 
       const file = await customersCsvFileHandle.getFile();
       const existingText = await file.text();
-      let diskCount = 0;
-
-      if (existingText && existingText.trim().length > 0) {
-        const rows = parseCsvText(existingText);
-        if (rows.length > 0) {
-          const firstRowJoined = rows[0].join(',').toLowerCase();
-          const startIdx = firstRowJoined.includes('name') && (firstRowJoined.includes('phone') || firstRowJoined.includes('email')) ? 1 : 0;
-          for (let i = startIdx; i < rows.length; i++) {
-            const r = rows[i];
-            if (!r || r.every(cell => !String(cell || '').trim())) continue;
-            diskCount++;
-            upsertCustomer({
-              name: r[0] || '',
-              phone: r[1] || '',
-              email: r[2] || '',
-              address: r[3] || ''
-            }, r[4] || '', true);
-          }
-          saveData();
-        }
-      }
+      const diskCount = mergeCustomersCsvText(existingText);
 
       if (appData.customers.length > 0 || diskCount === 0) {
         await writeCustomersToCSV();
@@ -1814,7 +2045,58 @@
     }
   }
 
-  async function writeCustomersToCSV() {
+  async function writeCustomersToCSV({ skipMerge = false } = {}) {
+    const lanUrl = getLanCsvUrl();
+    if (lanUrl) {
+      return enqueueLanCsvRequest(async () => {
+        try {
+          if (!skipMerge) {
+            const getRes = await lanCsvFetch('/csv/customers', { method: 'GET' });
+            if (getRes.status === 500) {
+              lanCsvStatusState = 'locked';
+              showLanLockBanner('register-customers.csv');
+              updateCsvStatusUI();
+              return false;
+            }
+            if (!getRes.ok) throw new Error(`HTTP ${getRes.status}`);
+            const serverText = await getRes.text();
+            mergeCustomersCsvText(serverText);
+          }
+
+          let csv = CUSTOMERS_CSV_HEADER;
+          appData.customers.forEach(c => {
+            csv += buildCustomerCsvRow(c);
+          });
+
+          const postRes = await lanCsvFetch('/csv/customers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            body: csv,
+            timeoutMs: 8000
+          });
+          if (postRes.status === 500) {
+            lanCsvStatusState = 'locked';
+            showLanLockBanner('register-customers.csv');
+            updateCsvStatusUI();
+            return false;
+          }
+          if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
+
+          lanCsvStatusState = 'connected';
+          dismissLockBanner();
+          renderCustomers();
+          updateCsvStatusUI();
+          return true;
+        } catch (err) {
+          console.error('LAN Customers CSV write failed:', err);
+          lanCsvStatusState = 'offline';
+          updateCsvStatusUI();
+          showToast('LAN CSV server unreachable — customer changes saved locally.', 'warn');
+          return false;
+        }
+      });
+    }
+
     if (!customersCsvFileHandle) return;
     try {
       if (!customersCsvPermissionGranted) {
@@ -1855,6 +2137,43 @@
   }
 
   async function appendTransactionToCSV(tx) {
+    const lanUrl = getLanCsvUrl();
+    if (lanUrl) {
+      return enqueueLanCsvRequest(async () => {
+        try {
+          const res = await lanCsvFetch('/csv/history/append', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            body: buildCsvRow(tx),
+            timeoutMs: 8000
+          });
+          if (res.status === 500) {
+            tx.pendingLanSync = true;
+            saveData();
+            lanCsvStatusState = 'locked';
+            showLanLockBanner('register-transactions.csv');
+            updateCsvStatusUI();
+            return false;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          tx.pendingLanSync = false;
+          saveData();
+          lanCsvStatusState = 'connected';
+          dismissLockBanner();
+          updateCsvStatusUI();
+          return true;
+        } catch (err) {
+          console.error('LAN History append failed:', err);
+          tx.pendingLanSync = true;
+          saveData();
+          lanCsvStatusState = 'offline';
+          updateCsvStatusUI();
+          showToast('LAN CSV server unreachable — transaction saved locally on this register.', 'warn');
+          return false;
+        }
+      });
+    }
+
     if (!csvFileHandle) return;
     try {
       if (!csvPermissionGranted) {
@@ -1879,6 +2198,199 @@
     } catch (err) {
       console.error("Auto-CSV write failed:", err);
       handleCsvWriteError(err, csvFileHandle, 'history');
+    }
+  }
+
+  async function syncHistoryFromLan({ silent = false } = {}) {
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) return false;
+
+    return enqueueLanCsvRequest(async () => {
+      try {
+        // Flush any offline-queued local sales chronologically before reading shared history
+        const pending = appData.history.filter(t => t && t.pendingLanSync === true).reverse();
+        for (const ptx of pending) {
+          const pushRes = await lanCsvFetch('/csv/history/append', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            body: buildCsvRow(ptx),
+            timeoutMs: 8000
+          });
+          if (pushRes.status === 500) {
+            lanCsvStatusState = 'locked';
+            showLanLockBanner('register-transactions.csv');
+            updateCsvStatusUI();
+            return false;
+          }
+          if (!pushRes.ok) throw new Error(`HTTP ${pushRes.status}`);
+          ptx.pendingLanSync = false;
+        }
+        if (pending.length > 0) saveData();
+
+        const res = await lanCsvFetch('/csv/history', { method: 'GET', timeoutMs: 8000 });
+        if (res.status === 500) {
+          lanCsvStatusState = 'locked';
+          showLanLockBanner('register-transactions.csv');
+          updateCsvStatusUI();
+          return false;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const text = await res.text();
+        const localBySig = new Map();
+        appData.history.forEach(t => {
+          if (t) localBySig.set(getTxSignature(t), t);
+        });
+
+        const importedEntries = [];
+        const seenSigs = new Set();
+
+        if (text && text.trim().length > 0) {
+          const rows = parseCsvText(text);
+          if (rows.length > 0) {
+            const firstRowJoined = rows[0].join(',').toLowerCase();
+            const startIdx = (firstRowJoined.includes('date') && firstRowJoined.includes('total')) ? 1 : 0;
+            for (let i = startIdx; i < rows.length; i++) {
+              const r = rows[i];
+              if (!r || r.every(cell => !String(cell || '').trim())) continue;
+              const custName = (r[1] || '').trim();
+              const custPhone = (r[2] || '').trim();
+              const custEmail = (r[3] || '').trim();
+              const custAddress = (r[4] || '').trim();
+              const hasCust = !!(custName || custPhone || custEmail || custAddress);
+              const tenderType = (r[12] || '').trim() || 'Cash';
+              const checkNumber = tenderType === 'Check' ? (r[13] || '').trim() : '';
+
+              const parsedTx = {
+                id: i + 1,
+                date: (r[0] || '').trim(),
+                customer: {
+                  name: custName,
+                  phone: custPhone,
+                  email: custEmail,
+                  address: custAddress,
+                  printOnReceipt: hasCust && (appData.printCustomerDefault !== false),
+                  hasData: hasCust
+                },
+                items: parseHistoryItemsStr(r[5] || ''),
+                subtotal: parseFloat(r[6]) || 0,
+                discountLabel: '',
+                discountAmount: parseFloat(r[7]) || 0,
+                tax: parseFloat(r[8]) || 0,
+                total: parseFloat(r[9]) || 0,
+                tendered: parseFloat(r[10]) || 0,
+                change: parseFloat(r[11]) || 0,
+                tenderType,
+                checkNumber,
+                pendingLanSync: false
+              };
+
+              const sig = getTxSignature(parsedTx);
+              seenSigs.add(sig);
+              const existingLocal = localBySig.get(sig);
+              if (existingLocal) {
+                if (existingLocal.id) parsedTx.id = existingLocal.id;
+                if (existingLocal.discountLabel) parsedTx.discountLabel = existingLocal.discountLabel;
+                if (existingLocal.customer && typeof existingLocal.customer.printOnReceipt === 'boolean') {
+                  parsedTx.customer.printOnReceipt = existingLocal.customer.printOnReceipt;
+                }
+              }
+
+              importedEntries.push({ tx: parsedTx, order: i });
+            }
+          }
+        }
+
+        // Preserve any unsynced local rows not yet present on the server
+        appData.history.forEach((localTx, idx) => {
+          if (localTx && localTx.pendingLanSync && !seenSigs.has(getTxSignature(localTx))) {
+            importedEntries.push({ tx: localTx, order: 1000000 + (appData.history.length - idx) });
+          }
+        });
+
+        importedEntries.sort((a, b) => {
+          const ta = Date.parse(a.tx.date);
+          const tb = Date.parse(b.tx.date);
+          if (!isNaN(ta) && !isNaN(tb) && tb !== ta) return tb - ta;
+          return b.order - a.order;
+        });
+
+        appData.history = importedEntries.map(e => e.tx);
+        saveData();
+        renderHistory();
+        lanCsvStatusState = 'connected';
+        dismissLockBanner();
+        updateCsvStatusUI();
+        return true;
+      } catch (err) {
+        console.error('LAN History sync failed:', err);
+        lanCsvStatusState = 'offline';
+        updateCsvStatusUI();
+        if (!silent) {
+          showToast(`LAN CSV server unreachable (${lanUrl}). Showing local history.`, 'warn');
+        }
+        return false;
+      }
+    });
+  }
+
+  async function syncAllFromLan({ silent = false, manual = false } = {}) {
+    if (manual) {
+      const inputEl = document.getElementById('set-lan-csv-url');
+      if (inputEl && inputEl.value.trim() && normalizeLanServerUrl(inputEl.value) !== getLanCsvUrl()) {
+        appData.lanCsvServerUrl = normalizeLanServerUrl(inputEl.value);
+        inputEl.value = appData.lanCsvServerUrl;
+        saveData();
+      }
+    }
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) {
+      if (manual) {
+        showToast('Enter a Shared LAN CSV Server URL first, or use the local CSV buttons.', 'info');
+      }
+      return false;
+    }
+
+    lanCsvStatusState = 'unknown';
+    updateCsvStatusUI();
+
+    const custOk = await syncCustomersWithCsv({ silent: true });
+    const histOk = await syncHistoryFromLan({ silent: true });
+
+    if (custOk && histOk) {
+      if (manual && !silent) {
+        showToast('Synced customers and history from LAN CSV server.', 'success');
+      }
+      return true;
+    }
+    if (manual && !silent) {
+      if (lanCsvStatusState === 'locked') {
+        showToast('Host CSV file is locked by Excel/Calc on the host PC.', 'error');
+      } else {
+        showToast(`Could not reach LAN CSV server at ${lanUrl}. Register remains active locally.`, 'warn');
+      }
+    }
+    return false;
+  }
+
+  async function saveLanCsvUrl() {
+    const input = document.getElementById('set-lan-csv-url');
+    const normalized = normalizeLanServerUrl(input ? input.value : '');
+    if (input) input.value = normalized;
+    appData.lanCsvServerUrl = normalized;
+    saveData();
+
+    if (!normalized) {
+      lanCsvStatusState = 'unknown';
+      dismissLockBanner();
+      updateCsvStatusUI();
+      showToast('Shared LAN CSV Server cleared. Reverted to local CSV file/folder mode.', 'info');
+      return;
+    }
+
+    const ok = await syncAllFromLan({ manual: true });
+    if (ok) {
+      showToast(`Connected to Shared LAN CSV Server (${normalized}).`, 'success');
     }
   }
 
@@ -1920,6 +2432,8 @@
     document.getElementById('header-shop-name').innerText = appData.shopName;
     document.getElementById('set-shop-name').value = appData.shopName;
     document.getElementById('set-tax-rate').value = appData.taxRate;
+    const lanInput = document.getElementById('set-lan-csv-url');
+    if (lanInput) lanInput.value = getLanCsvUrl();
     document.getElementById('set-receipt-hero').value = appData.receiptHero || '';
     document.getElementById('set-receipt-top').value = appData.receiptTop;
     document.getElementById('set-receipt-bottom').value = appData.receiptBottom;
@@ -1936,6 +2450,9 @@
     renderHistory();
     renderCustomers();
     await restoreSavedCsvHandles();
+    if (getLanCsvUrl()) {
+      await syncAllFromLan({ silent: true });
+    }
     await initCashDrawer();
   }
 
@@ -1953,6 +2470,10 @@
     const tabId = tab === 'cash-drawer' ? 'tab-settings' : 'tab-' + tab;
     const tabBtn = document.getElementById(tabId);
     if (tabBtn) tabBtn.classList.add('active');
+
+    if ((tab === 'history' || tab === 'customers') && getLanCsvUrl()) {
+      syncAllFromLan({ silent: true });
+    }
   }
 
   // --- Customer Panel Helpers & Autofill ---
@@ -2723,6 +3244,7 @@
       taxRate: appData.taxRate,
       theme: appData.theme,
       printCustomerDefault: appData.printCustomerDefault,
+      lanCsvServerUrl: appData.lanCsvServerUrl,
       csvFileName: appData.csvFileName,
       customersCsvFileName: appData.customersCsvFileName,
       receiptHero: appData.receiptHero,
@@ -2750,6 +3272,7 @@
         if (imported.taxRate !== undefined) appData.taxRate = imported.taxRate;
         if (imported.theme !== undefined) appData.theme = imported.theme;
         if (imported.printCustomerDefault !== undefined) appData.printCustomerDefault = imported.printCustomerDefault;
+        if (imported.lanCsvServerUrl !== undefined) appData.lanCsvServerUrl = normalizeLanServerUrl(imported.lanCsvServerUrl);
         if (imported.csvFileName !== undefined) appData.csvFileName = imported.csvFileName;
         if (imported.customersCsvFileName !== undefined) appData.customersCsvFileName = imported.customersCsvFileName;
         if (imported.receiptHero !== undefined) appData.receiptHero = String(imported.receiptHero || '');
@@ -2878,10 +3401,10 @@
           <td class="num" style="color:${discAmt > 0 ? 'var(--green)' : 'inherit'};">${discCell}</td>
           <td class="num">$${Number(tx.tax || 0).toFixed(2)}</td>
           <td class="num"><strong>$${Number(tx.total || 0).toFixed(2)}</strong></td>
-          <td class="nowrap">${tenderBadge}</td>
-          <td class="nowrap">${checkNumCell}</td>
           <td class="num">$${Number(tx.tendered || 0).toFixed(2)}</td>
           <td class="num">$${Number(tx.change || 0).toFixed(2)}</td>
+          <td class="nowrap">${tenderBadge}</td>
+          <td class="nowrap">${checkNumCell}</td>
           <td>
             <div class="history-actions-cell">
               <button class="btn-primary" style="padding:4px 9px; font-size:0.78rem;" onclick="showReceiptModal(appData.history[${origIdx}], false, false)">View</button>
@@ -2907,10 +3430,10 @@
               <th class="num">Discount</th>
               <th class="num">Tax</th>
               <th class="num">Total</th>
-              <th>Tender</th>
-              <th>Check #</th>
               <th class="num">Tendered</th>
               <th class="num">Change</th>
+              <th>Tender Type</th>
+              <th>Check #</th>
               <th>Receipt</th>
             </tr>
           </thead>
@@ -3134,7 +3657,7 @@
     renderCustomers();
     updateCsvStatusUI();
     closeModal('customer-delete-modal');
-    await writeCustomersToCSV();
+    await writeCustomersToCSV({ skipMerge: true });
     showToast('Customer removed from list.', 'info');
   }
 

@@ -1,8 +1,9 @@
-const CACHE_NAME = 'simple-cash-register-v8';
+const CACHE_NAME = 'simple-cash-register-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
+  './favicon.png',
   './icon-192.png',
   './icon-512.png'
 ];
