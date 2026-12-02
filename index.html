@@ -829,6 +829,17 @@
         </label>
       </div>
 
+      <div class="form-row">
+        <label style="width:160px;">LAN Sync (Optional):</label>
+        <div style="flex:1; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <label class="cust-check" style="font-size:0.92rem; color:var(--text);">
+            <input type="checkbox" id="set-sync-receipt-lan" onchange="onToggleSyncReceiptLan(this.checked)">
+            Sync Receipt Customization settings across LAN
+          </label>
+          <span id="receipt-lan-sync-badge" class="status-badge">Off (Local Only)</span>
+        </div>
+      </div>
+
       <div class="drawer-subsection" style="margin-top:14px; margin-bottom:14px;">
         <h3>
           <span>Section Font Sizes &amp; Darkness</span>
@@ -838,7 +849,8 @@
       </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn-primary" onclick="saveGeneralSettings()">Save Receipt Settings</button>
+        <button class="btn-primary" onclick="saveReceiptSettings()">Save Receipt Settings</button>
+        <button type="button" class="btn-primary" id="btn-pull-receipt-lan" style="display:none; background:var(--green);" onclick="pullReceiptSettingsFromLan({ manual: true })">Pull Receipt Settings from LAN</button>
         <button type="button" class="btn btn-drawer" style="padding:9px 15px; border-radius:6px; font-weight:600; font-size:0.9rem; cursor:pointer;" onclick="previewSampleReceipt()">Preview Sample Receipt</button>
       </div>
     </div>
@@ -1331,6 +1343,7 @@
     printCustomerDefault: true,
     csvStorageMode: "local",
     lanCsvServerUrl: "",
+    syncReceiptSettingsLan: false,
     csvFileName: "",
     customersCsvFileName: "",
     receiptHero: "",
@@ -2546,8 +2559,16 @@
       let existingText = await file.text();
       if (!existingText || existingText.trim().length === 0) {
         existingText = CSV_HEADER;
-      } else if (!existingText.endsWith('\n')) {
-        existingText += '\n';
+      } else {
+        const firstNl = existingText.indexOf('\n');
+        const firstLine = (firstNl >= 0 ? existingText.slice(0, firstNl) : existingText).replace(/\r$/, '');
+        if (firstLine.startsWith('Date,Customer Name,Phone,Email,Address,Items,')) {
+          const rest = firstNl >= 0 ? existingText.slice(firstNl + 1) : '';
+          existingText = CSV_HEADER + rest;
+        }
+        if (!existingText.endsWith('\n')) {
+          existingText += '\n';
+        }
       }
 
       const writable = await csvFileHandle.createWritable();
@@ -2737,6 +2758,9 @@
     const histOk = await syncHistoryFromLan({ silent: true });
 
     if (custOk && histOk) {
+      if (appData.syncReceiptSettingsLan) {
+        await pullReceiptSettingsFromLan({ silent: true });
+      }
       if (manual && !silent) {
         showToast('Synced customers and history from LAN CSV server.', 'success');
       }
@@ -2752,6 +2776,189 @@
     return false;
   }
 
+  let receiptLanSyncStatus = 'idle'; // 'idle' | 'synced' | 'offline' | 'needs-url'
+
+  function getReceiptSettingsPayload() {
+    return {
+      receiptHero: String(appData.receiptHero || ''),
+      receiptTop: String(appData.receiptTop || ''),
+      receiptBottom: String(appData.receiptBottom || ''),
+      printCustomerDefault: appData.printCustomerDefault !== false,
+      receiptStyles: normalizeReceiptStyles(appData.receiptStyles)
+    };
+  }
+
+  function applyReceiptSettingsToUI() {
+    const heroEl = document.getElementById('set-receipt-hero');
+    const topEl = document.getElementById('set-receipt-top');
+    const bottomEl = document.getElementById('set-receipt-bottom');
+    const printCustEl = document.getElementById('set-print-customer');
+    const custPrintEl = document.getElementById('cust-print-check');
+    const syncCheckEl = document.getElementById('set-sync-receipt-lan');
+
+    if (heroEl) heroEl.value = appData.receiptHero || '';
+    if (topEl) topEl.value = appData.receiptTop || '';
+    if (bottomEl) bottomEl.value = appData.receiptBottom || '';
+    if (printCustEl) printCustEl.checked = appData.printCustomerDefault !== false;
+    if (custPrintEl) custPrintEl.checked = appData.printCustomerDefault !== false;
+    if (syncCheckEl) syncCheckEl.checked = !!appData.syncReceiptSettingsLan;
+
+    renderReceiptStyleControls();
+    applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
+    applyReceiptSectionStyles(document.getElementById('print-area'));
+    updateReceiptLanSyncUI();
+  }
+
+  function updateReceiptLanSyncUI() {
+    const syncCheckEl = document.getElementById('set-sync-receipt-lan');
+    const badge = document.getElementById('receipt-lan-sync-badge');
+    const pullBtn = document.getElementById('btn-pull-receipt-lan');
+    const enabled = !!appData.syncReceiptSettingsLan;
+    if (syncCheckEl) syncCheckEl.checked = enabled;
+    if (pullBtn) pullBtn.style.display = enabled ? 'inline-block' : 'none';
+    if (!badge) return;
+
+    if (!enabled) {
+      badge.className = 'status-badge';
+      badge.innerText = 'Off (Local Only)';
+      return;
+    }
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) {
+      badge.className = 'status-badge warn';
+      badge.innerText = 'Enter LAN Server URL';
+      return;
+    }
+    if (receiptLanSyncStatus === 'synced') {
+      badge.className = 'status-badge online';
+      badge.innerText = `Synced (${lanUrl})`;
+    } else if (receiptLanSyncStatus === 'offline') {
+      badge.className = 'status-badge offline';
+      badge.innerText = 'LAN Unreachable';
+    } else {
+      badge.className = 'status-badge warn';
+      badge.innerText = 'Ready';
+    }
+  }
+
+  async function pullReceiptSettingsFromLan({ silent = false, manual = false } = {}) {
+    if (!appData.syncReceiptSettingsLan) return false;
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) {
+      receiptLanSyncStatus = 'needs-url';
+      updateReceiptLanSyncUI();
+      if (manual) showToast('Enter the Shared LAN CSV Server URL under Backup, Restore & Auto-CSV Files first.', 'warn');
+      return false;
+    }
+
+    return enqueueLanCsvRequest(async () => {
+      try {
+        const res = await lanCsvFetch('/settings/receipt', { method: 'GET' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const hasRemoteSettings = data && typeof data === 'object' && (
+          data.receiptHero !== undefined ||
+          data.receiptTop !== undefined ||
+          data.receiptBottom !== undefined ||
+          data.printCustomerDefault !== undefined ||
+          data.receiptStyles !== undefined
+        );
+
+        if (hasRemoteSettings) {
+          if (data.receiptHero !== undefined) appData.receiptHero = String(data.receiptHero || '');
+          if (data.receiptTop !== undefined) appData.receiptTop = String(data.receiptTop || '');
+          if (data.receiptBottom !== undefined) appData.receiptBottom = String(data.receiptBottom || '');
+          if (data.printCustomerDefault !== undefined) appData.printCustomerDefault = !!data.printCustomerDefault;
+          if (data.receiptStyles && typeof data.receiptStyles === 'object') {
+            appData.receiptStyles = normalizeReceiptStyles(data.receiptStyles);
+          }
+          saveData();
+          receiptLanSyncStatus = 'synced';
+          applyReceiptSettingsToUI();
+          if (manual && !silent) showToast('Receipt customization settings pulled from LAN.', 'success');
+          return true;
+        }
+
+        // Server had empty {} — nothing uploaded yet
+        receiptLanSyncStatus = 'synced';
+        updateReceiptLanSyncUI();
+        if (manual && !silent) showToast('No receipt settings saved on LAN server yet. Click "Save Receipt Settings" to push yours.', 'info');
+        return false;
+      } catch (err) {
+        console.error('Failed to pull receipt settings from LAN:', err);
+        receiptLanSyncStatus = 'offline';
+        updateReceiptLanSyncUI();
+        if (manual && !silent) showToast(`Could not pull receipt settings from ${lanUrl}.`, 'warn');
+        return false;
+      }
+    });
+  }
+
+  async function pushReceiptSettingsToLan({ silent = false } = {}) {
+    if (!appData.syncReceiptSettingsLan) return false;
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) {
+      receiptLanSyncStatus = 'needs-url';
+      updateReceiptLanSyncUI();
+      if (!silent) showToast('Receipt settings saved locally. Enter a Shared LAN CSV Server URL to sync to LAN.', 'warn');
+      return false;
+    }
+
+    return enqueueLanCsvRequest(async () => {
+      try {
+        const payload = JSON.stringify(getReceiptSettingsPayload(), null, 2);
+        const res = await lanCsvFetch('/settings/receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          timeoutMs: 8000
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        receiptLanSyncStatus = 'synced';
+        updateReceiptLanSyncUI();
+        return true;
+      } catch (err) {
+        console.error('Failed to push receipt settings to LAN:', err);
+        receiptLanSyncStatus = 'offline';
+        updateReceiptLanSyncUI();
+        if (!silent) showToast(`Saved locally, but could not sync receipt settings to LAN (${lanUrl}).`, 'warn');
+        return false;
+      }
+    });
+  }
+
+  async function onToggleSyncReceiptLan(enabled) {
+    appData.syncReceiptSettingsLan = !!enabled;
+    saveData();
+    updateReceiptLanSyncUI();
+
+    if (!appData.syncReceiptSettingsLan) {
+      receiptLanSyncStatus = 'idle';
+      updateReceiptLanSyncUI();
+      showToast('Receipt customization LAN sync disabled (local only).', 'info');
+      return;
+    }
+
+    const lanUrl = getLanCsvUrl();
+    if (!lanUrl) {
+      showToast('Enter a Shared LAN Server URL in Backup & Auto-CSV Files to sync receipt settings.', 'info');
+      return;
+    }
+
+    const pulled = await pullReceiptSettingsFromLan({ silent: true });
+    if (pulled) {
+      showToast('Synced receipt customization settings from LAN.', 'success');
+    } else if (receiptLanSyncStatus !== 'offline') {
+      // Server had no receipt settings yet — push this register's settings to initialize LAN
+      const pushed = await pushReceiptSettingsToLan({ silent: true });
+      if (pushed) {
+        showToast('Initialized LAN receipt customization settings from this register.', 'success');
+      }
+    } else {
+      showToast(`Could not reach LAN server at ${lanUrl}.`, 'warn');
+    }
+  }
+
   async function saveLanCsvUrl() {
     const input = document.getElementById('set-lan-csv-url');
     const normalized = normalizeLanServerUrl(input ? input.value : '');
@@ -2765,6 +2972,7 @@
       } else {
         updateCsvStatusUI();
       }
+      updateReceiptLanSyncUI();
       showToast('Shared LAN CSV Server URL cleared. Switched to Local Files mode.', 'info');
       return;
     }
@@ -2774,6 +2982,9 @@
     }
 
     const ok = await syncAllFromLan({ manual: true });
+    if (appData.syncReceiptSettingsLan) {
+      await pullReceiptSettingsFromLan({ silent: true });
+    }
     if (ok) {
       showToast(`Connected to Shared LAN CSV Server (${normalized}).`, 'success');
     }
@@ -2822,15 +3033,7 @@
     const lanInput = document.getElementById('set-lan-csv-url');
     if (lanInput) lanInput.value = getLanCsvUrl();
     setCsvStorageModeUI();
-    document.getElementById('set-receipt-hero').value = appData.receiptHero || '';
-    document.getElementById('set-receipt-top').value = appData.receiptTop;
-    document.getElementById('set-receipt-bottom').value = appData.receiptBottom;
-    document.getElementById('set-print-customer').checked = appData.printCustomerDefault !== false;
-    document.getElementById('cust-print-check').checked = appData.printCustomerDefault !== false;
-
-    renderReceiptStyleControls();
-    applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
-    applyReceiptSectionStyles(document.getElementById('print-area'));
+    applyReceiptSettingsToUI();
 
     renderItemsGrid();
     renderTicket();
@@ -2845,6 +3048,9 @@
       }
     } else {
       await restoreSavedCsvHandles();
+      if (appData.syncReceiptSettingsLan && getLanCsvUrl()) {
+        await pullReceiptSettingsFromLan({ silent: true });
+      }
     }
     await initCashDrawer();
   }
@@ -2866,6 +3072,8 @@
 
     if ((tab === 'history' || tab === 'customers') && isLanReady()) {
       syncAllFromLan({ silent: true });
+    } else if (tab === 'settings' && appData.syncReceiptSettingsLan && getLanCsvUrl()) {
+      pullReceiptSettingsFromLan({ silent: true });
     }
   }
 
@@ -3533,22 +3741,47 @@
   }
 
   // --- Settings & JSON Backup/Restore ---
-  function saveGeneralSettings() {
-    appData.shopName = document.getElementById('set-shop-name').value || "Simple Cash Register";
-    appData.taxRate = parseFloat(document.getElementById('set-tax-rate').value) || 0;
+  function readReceiptSettingsFromUI() {
     appData.receiptHero = document.getElementById('set-receipt-hero').value;
     appData.receiptTop = document.getElementById('set-receipt-top').value;
     appData.receiptBottom = document.getElementById('set-receipt-bottom').value;
     appData.receiptStyles = readReceiptStylesFromUI();
     appData.printCustomerDefault = document.getElementById('set-print-customer').checked;
+    appData.syncReceiptSettingsLan = !!document.getElementById('set-sync-receipt-lan').checked;
     document.getElementById('cust-print-check').checked = appData.printCustomerDefault;
+  }
+
+  async function saveReceiptSettings() {
+    readReceiptSettingsFromUI();
+    saveData();
+    applyReceiptSettingsToUI();
+
+    if (appData.syncReceiptSettingsLan) {
+      const pushed = await pushReceiptSettingsToLan({ silent: false });
+      if (pushed) {
+        showToast("Receipt settings saved and synced to LAN!", "success");
+      }
+    } else {
+      showToast("Receipt settings saved locally!", "success");
+    }
+  }
+
+  async function saveGeneralSettings() {
+    appData.shopName = document.getElementById('set-shop-name').value || "Simple Cash Register";
+    appData.taxRate = parseFloat(document.getElementById('set-tax-rate').value) || 0;
+    readReceiptSettingsFromUI();
 
     saveData();
-    renderReceiptStyleControls();
-    applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
-    applyReceiptSectionStyles(document.getElementById('print-area'));
+    applyReceiptSettingsToUI();
     document.getElementById('header-shop-name').innerText = appData.shopName;
     renderTicket();
+    if (appData.syncReceiptSettingsLan && getLanCsvUrl()) {
+      const pushed = await pushReceiptSettingsToLan({ silent: false });
+      if (pushed) {
+        showToast("Settings saved and receipt customization synced to LAN!", "success");
+      }
+      return;
+    }
     showToast("Settings saved!", "success");
   }
 
@@ -3663,6 +3896,7 @@
       printCustomerDefault: appData.printCustomerDefault,
       csvStorageMode: appData.csvStorageMode,
       lanCsvServerUrl: appData.lanCsvServerUrl,
+      syncReceiptSettingsLan: !!appData.syncReceiptSettingsLan,
       csvFileName: appData.csvFileName,
       customersCsvFileName: appData.customersCsvFileName,
       receiptHero: appData.receiptHero,
@@ -3691,6 +3925,7 @@
         if (imported.theme !== undefined) appData.theme = imported.theme;
         if (imported.printCustomerDefault !== undefined) appData.printCustomerDefault = imported.printCustomerDefault;
         if (imported.lanCsvServerUrl !== undefined) appData.lanCsvServerUrl = normalizeLanServerUrl(imported.lanCsvServerUrl);
+        if (imported.syncReceiptSettingsLan !== undefined) appData.syncReceiptSettingsLan = !!imported.syncReceiptSettingsLan;
         if (imported.csvStorageMode === 'lan' || imported.csvStorageMode === 'local') {
           appData.csvStorageMode = imported.csvStorageMode;
         } else if (imported.lanCsvServerUrl !== undefined) {

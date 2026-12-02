@@ -1,4 +1,4 @@
-﻿#Requires AutoHotkey v2.0
+#Requires AutoHotkey v2.0
 #SingleInstance Force
 Persistent
 
@@ -9,6 +9,10 @@ if !DirExist(DataDir)
 
 HistoryFile := DataDir "\register-transactions.csv"
 CustomersFile := DataDir "\register-customers.csv"
+ReceiptSettingsFile := DataDir "\receipt-settings.json"
+HistoryHeader := "Date,Customer Name,Phone,Email,Address,City,State,Zip Code,Items,Subtotal,Discount,Tax,Total,Tendered,Change,Tender Type,Check Number"
+
+try EnsureHistoryHeader()
 
 ; Global Hotkey: Press Ctrl+Alt+D anytime to pop the drawer directly
 ^!d:: {
@@ -95,7 +99,7 @@ ReadFullHttpRequest(sock) {
 }
 
 HandleHttpRequest(sock, reqText) {
-    global HistoryFile, CustomersFile
+    global HistoryFile, CustomersFile, ReceiptSettingsFile, HistoryHeader
     firstLine := StrSplit(reqText, "`r`n")[1]
     parts := StrSplit(firstLine, " ")
     method := parts.Length >= 1 ? parts[1] : ""
@@ -121,6 +125,7 @@ HandleHttpRequest(sock, reqText) {
 
     ; --- SHARED CSV ENDPOINTS ---
     if (path = "/csv/history" && method = "GET") {
+        try EnsureHistoryHeader()
         content := FileExist(HistoryFile) ? FileRead(HistoryFile, "UTF-8") : ""
         SendHttpResponse(sock, "200 OK", cors . "Content-Type: text/csv; charset=utf-8`r`n", content)
         return
@@ -129,7 +134,9 @@ HandleHttpRequest(sock, reqText) {
     if (path = "/csv/history/append" && method = "POST") {
         try {
             if !FileExist(HistoryFile)
-                FileAppend("Date,Customer Name,Phone,Email,Address,Items,Subtotal,Discount,Tax,Total,Tendered,Change,Tender Type,Check Number`n", HistoryFile, "UTF-8-RAW")
+                FileAppend(HistoryHeader "`n", HistoryFile, "UTF-8-RAW")
+            else
+                EnsureHistoryHeader()
             FileAppend(body, HistoryFile, "UTF-8-RAW")
             SendHttpResponse(sock, "200 OK", cors . "Content-Type: application/json`r`n", '{"ok":true}')
         } catch as err {
@@ -152,6 +159,27 @@ HandleHttpRequest(sock, reqText) {
             SendHttpResponse(sock, "200 OK", cors . "Content-Type: application/json`r`n", '{"ok":true}')
         } catch as err {
             SendHttpResponse(sock, "500 Internal Server Error", cors . "Content-Type: application/json`r`n", '{"ok":false,"error":"File locked"}')
+        }
+        return
+    }
+
+    ; --- OPTIONAL RECEIPT SETTINGS SYNC ---
+    if (path = "/settings/receipt" && method = "GET") {
+        content := FileExist(ReceiptSettingsFile) ? FileRead(ReceiptSettingsFile, "UTF-8") : "{}"
+        if (Trim(content) = "")
+            content := "{}"
+        SendHttpResponse(sock, "200 OK", cors . "Content-Type: application/json; charset=utf-8`r`n", content)
+        return
+    }
+
+    if (path = "/settings/receipt" && method = "POST") {
+        try {
+            f := FileOpen(ReceiptSettingsFile, "w", "UTF-8-RAW")
+            f.Write(body)
+            f.Close()
+            SendHttpResponse(sock, "200 OK", cors . "Content-Type: application/json`r`n", '{"ok":true}')
+        } catch as err {
+            SendHttpResponse(sock, "500 Internal Server Error", cors . "Content-Type: application/json`r`n", '{"ok":false,"error":"Could not write receipt settings"}')
         }
         return
     }
@@ -219,3 +247,25 @@ KickDrawer(ip, port, pin, t1, t2) {
     DllCall("ws2_32\send", "Ptr", s, "Ptr", cmd, "Int", 5, "Int", 0)
     DllCall("ws2_32\closesocket", "Ptr", s)
 }
+
+EnsureHistoryHeader() {
+    global HistoryFile, HistoryHeader
+    if !FileExist(HistoryFile)
+        return
+    txt := FileRead(HistoryFile, "UTF-8")
+    if (txt = "") {
+        f := FileOpen(HistoryFile, "w", "UTF-8-RAW")
+        f.Write(HistoryHeader "`n")
+        f.Close()
+        return
+    }
+    nlPos := InStr(txt, "`n")
+    firstLine := nlPos > 0 ? RTrim(SubStr(txt, 1, nlPos - 1), "`r") : RTrim(txt, "`r")
+    if (firstLine != HistoryHeader && InStr(firstLine, "Date,Customer Name,Phone,Email,Address,Items,") = 1) {
+        rest := nlPos > 0 ? SubStr(txt, nlPos + 1) : ""
+        f := FileOpen(HistoryFile, "w", "UTF-8-RAW")
+        f.Write(HistoryHeader "`n" rest)
+        f.Close()
+    }
+}
+
