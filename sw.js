@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simple-cash-register-v5';
+const CACHE_NAME = 'simple-cash-register-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -30,6 +30,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       return cachedResponse || fetch(event.request);

@@ -2710,81 +2710,102 @@
     }
   }
 
-  async function checkBridgeStatus({ silent = false } = {}) {
-    const cd = getDrawerSettings();
-    const statusUrl = getBridgeStatusUrl(cd.bridgeUrl);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2500);
-    try {
-      const res = await fetch(statusUrl, {
-        method: 'GET',
-        mode: 'cors',
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      if (data && data.ok === true) {
-        bridgeStatusState = 'online';
-        updateCashDrawerUI();
-        if (!silent) showToast('AutoHotkey Cash Drawer Bridge is online.', 'success');
-        return true;
-      }
-      throw new Error('Unexpected status response');
-    } catch (err) {
-      clearTimeout(timeoutId);
-      bridgeStatusState = 'offline';
-      updateCashDrawerUI();
-      if (!silent) {
-        showToast('Bridge Offline — Make sure cash-drawer-bridge.ahk is running on Windows.', 'error');
-      }
-      return false;
-    }
+  let bridgeRequestQueue = Promise.resolve();
+  let bridgeKickInFlight = false;
+
+  function enqueueBridgeRequest(taskFn) {
+    const run = bridgeRequestQueue.then(taskFn, taskFn);
+    bridgeRequestQueue = run.catch(() => {});
+    return run;
   }
 
-  async function kickDrawerTcp() {
-    const cd = getDrawerSettings();
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-    try {
-      const res = await fetch(cd.bridgeUrl, {
-        method: 'POST',
-        mode: 'cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ip: cd.printerIp,
-          port: Number(cd.tcpPort) || 9100,
-          pin: Number(cd.pin) === 1 ? 1 : 0,
-          t1: 25,
-          t2: 250
-        }),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      let data = null;
-      try { data = await res.json(); } catch (e) {}
-      if (res.ok && data && data.ok === true) {
-        bridgeStatusState = 'online';
+  function checkBridgeStatus({ silent = false } = {}) {
+    return enqueueBridgeRequest(async () => {
+      const cd = getDrawerSettings();
+      const statusUrl = getBridgeStatusUrl(cd.bridgeUrl);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(statusUrl, {
+          method: 'GET',
+          mode: 'cors',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data && data.ok === true) {
+          bridgeStatusState = 'online';
+          updateCashDrawerUI();
+          if (!silent) showToast('AutoHotkey Cash Drawer Bridge is online.', 'success');
+          return true;
+        }
+        throw new Error('Unexpected status response');
+      } catch (err) {
+        clearTimeout(timeoutId);
+        bridgeStatusState = 'offline';
         updateCashDrawerUI();
-        return { ok: true };
+        if (!silent) {
+          showToast('Bridge Offline — Make sure cash-drawer-bridge.ahk is running on Windows.', 'error');
+        }
+        return false;
       }
-      const errMsg = (data && data.error) ? data.error : `Bridge returned HTTP ${res.status}`;
-      return { ok: false, error: errMsg, bridgeReachable: true };
-    } catch (err) {
-      clearTimeout(timeoutId);
-      bridgeStatusState = 'offline';
-      updateCashDrawerUI();
-      return { ok: false, error: err && err.message ? err.message : 'Bridge unreachable', bridgeReachable: false };
-    }
+    });
+  }
+
+  function kickDrawerTcp() {
+    return enqueueBridgeRequest(async () => {
+      const cd = getDrawerSettings();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch(cd.bridgeUrl, {
+          method: 'POST',
+          mode: 'cors',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ip: cd.printerIp,
+            port: Number(cd.tcpPort) || 9100,
+            pin: Number(cd.pin) === 1 ? 1 : 0,
+            t1: 25,
+            t2: 250
+          }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (res.ok && data && data.ok === true) {
+          bridgeStatusState = 'online';
+          updateCashDrawerUI();
+          return { ok: true };
+        }
+        const errMsg = (data && data.error) ? data.error : `Bridge returned HTTP ${res.status}`;
+        return { ok: false, error: errMsg, bridgeReachable: true };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        bridgeStatusState = 'offline';
+        updateCashDrawerUI();
+        return { ok: false, error: err && err.message ? err.message : 'Bridge unreachable', bridgeReachable: false };
+      }
+    });
   }
 
   async function testTcpDrawerKick() {
-    saveCashDrawerSettingsFromUI();
-    const result = await kickDrawerTcp();
-    if (result.ok) {
-      showToast('TCP cash drawer kick sent successfully!', 'success');
-    } else {
-      showToast(`TCP Drawer Kick failed: ${result.error}`, 'error');
+    if (bridgeKickInFlight) return;
+    bridgeKickInFlight = true;
+    try {
+      saveCashDrawerSettingsFromUI();
+      const result = await kickDrawerTcp();
+      if (result.ok) {
+        showToast('TCP cash drawer kick sent successfully!', 'success');
+      } else {
+        showToast(`TCP Drawer Kick failed: ${result.error}`, 'error');
+      }
+    } finally {
+      bridgeKickInFlight = false;
     }
   }
 
@@ -2969,7 +2990,11 @@
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        if (reg && typeof reg.update === 'function') {
+          reg.update().catch(() => {});
+        }
+      }).catch(() => {});
     });
   }
 </script>
