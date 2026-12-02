@@ -180,6 +180,7 @@
     padding: 7px 9px; font-size: 0.85rem; width: 100%;
   }
   .cust-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .cust-row-3 { display: grid; grid-template-columns: 1.4fr 0.75fr 1fr; gap: 7px; }
   .cust-check { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); cursor: pointer; }
   .cust-suggestions {
     display: none;
@@ -388,10 +389,10 @@
     width: 100%;
     border-collapse: collapse;
     font-size: 0.84rem;
-    min-width: 1080px;
+    min-width: 1280px;
   }
   .customers-table {
-    min-width: 820px;
+    min-width: 980px;
   }
   .history-table th {
     background: var(--panel);
@@ -673,6 +674,11 @@
         <input type="email" id="cust-email" placeholder="Email Address" autocomplete="off" oninput="onCustomerFieldInput(this)" onfocus="onCustomerFieldFocus(this)" onkeydown="onCustomerFieldKeydown(event)" onblur="scheduleHideCustomerSuggestions()">
       </div>
       <input type="text" id="cust-address" placeholder="Street Address" autocomplete="off" oninput="onCustomerFieldInput(this)" onfocus="onCustomerFieldFocus(this)" onkeydown="onCustomerFieldKeydown(event)" onblur="scheduleHideCustomerSuggestions()">
+      <div class="cust-row-3">
+        <input type="text" id="cust-city" placeholder="City" autocomplete="off" oninput="onCustomerFieldInput(this)" onfocus="onCustomerFieldFocus(this)" onkeydown="onCustomerFieldKeydown(event)" onblur="scheduleHideCustomerSuggestions()">
+        <input type="text" id="cust-state" placeholder="State" autocomplete="off" oninput="onCustomerFieldInput(this)" onfocus="onCustomerFieldFocus(this)" onkeydown="onCustomerFieldKeydown(event)" onblur="scheduleHideCustomerSuggestions()">
+        <input type="text" id="cust-zip" placeholder="Zip Code" autocomplete="off" oninput="onCustomerFieldInput(this)" onfocus="onCustomerFieldFocus(this)" onkeydown="onCustomerFieldKeydown(event)" onblur="scheduleHideCustomerSuggestions()">
+      </div>
       <div id="cust-suggestions" class="cust-suggestions"></div>
       <label class="cust-check">
         <input type="checkbox" id="cust-print-check">
@@ -715,12 +721,14 @@
         <h2 style="border:none; margin:0; padding:0;">Transaction History</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn-primary" id="history-lan-sync-btn" style="display:none; background:var(--green);" onclick="syncAllFromLan({ manual: true })">Sync Now</button>
-          <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
-          <button class="btn-primary" onclick="linkCsvFile()">Set History CSV</button>
-          <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
+          <span id="history-local-csv-btns" style="display:inline-flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
+            <button class="btn-primary" onclick="linkCsvFile()">Set History CSV</button>
+            <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
+          </span>
           <button class="btn-primary" onclick="exportHistoryCSV()">Export History CSV</button>
           <button class="btn-primary" onclick="exportCustomersCSV()">Export Customers CSV</button>
-          <button class="btn-danger" onclick="clearHistory()">Clear History</button>
+          <button class="btn-danger" id="history-clear-btn" onclick="clearHistory()">Clear History</button>
         </div>
       </div>
       <p style="font-size:0.85rem; color:var(--muted); margin-top:0; margin-bottom:6px;">
@@ -728,11 +736,11 @@
         Customers CSV Status: <strong id="customers-csv-status">Not linked</strong> (<span id="customers-count-status">0 saved customers</span>)
       </p>
       <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
-        Tip: Use "Set Auto-Save Folder" to save and reconnect both History and Customers CSV files in the same folder with one click (or enter a Shared LAN CSV Server URL in Settings to sync across multiple registers). Close CSV files in Excel or LibreOffice Calc before ringing up sales so Windows does not lock them.
+        Tip: Choose either Local Files or Shared LAN CSV Server in Settings (only one is active at a time). Close CSV files in Excel or LibreOffice Calc before ringing up sales so Windows does not lock them.
       </p>
 
       <div class="history-search-row">
-        <input type="text" id="history-search" placeholder="Search by customer name, phone, email, address, item, or check #..." oninput="onHistorySearchInput()">
+        <input type="text" id="history-search" placeholder="Search by customer name, phone, email, address, city, state, zip, item, or check #..." oninput="onHistorySearchInput()">
         <button class="page-btn" id="history-search-clear" onclick="clearHistorySearch()" style="display:none;">Clear</button>
       </div>
 
@@ -751,8 +759,10 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn-primary" id="customers-lan-sync-btn" style="display:none; background:var(--green);" onclick="syncAllFromLan({ manual: true })">Sync Now</button>
           <button class="btn-primary" onclick="openCustomerEditModal(-1)">+ Add Customer</button>
-          <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
-          <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
+          <span id="customers-local-csv-btns" style="display:inline-flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-primary" onclick="linkCsvFolder()">Set Auto-Save Folder (Both CSVs)</button>
+            <button class="btn-primary" onclick="linkCustomersCsvFile()">Set Customers CSV</button>
+          </span>
           <button class="btn-primary" onclick="exportCustomersCSV()">Export Customers CSV</button>
         </div>
       </div>
@@ -761,7 +771,7 @@
       </p>
 
       <div class="history-search-row">
-        <input type="text" id="customers-search" placeholder="Search by customer name, phone, email, or address..." oninput="onCustomersSearchInput()">
+        <input type="text" id="customers-search" placeholder="Search by customer name, phone, email, address, city, state, or zip..." oninput="onCustomersSearchInput()">
         <button class="page-btn" id="customers-search-clear" onclick="clearCustomersSearch()" style="display:none;">Clear</button>
       </div>
 
@@ -864,13 +874,32 @@
 
     <div class="card">
       <h2>Backup, Restore &amp; Auto-CSV Files</h2>
-      <div class="drawer-subsection" style="margin-top:0; margin-bottom:14px;">
+
+      <label style="font-size:0.86rem; color:var(--muted); display:block; margin-bottom:8px; font-weight:600;">Active Customer &amp; History Storage Source (Only One Active At A Time):</label>
+      <div class="drawer-mode-list" id="csv-mode-group" style="margin-bottom:14px;">
+        <label class="drawer-mode-option" data-csv-mode="local">
+          <input type="radio" name="csv-storage-mode" value="local" onchange="onCsvStorageModeChange(this.value)">
+          <span>
+            <span class="drawer-mode-title">Local Files (This PC Only)</span>
+            <span class="drawer-mode-sub">Reads and writes History and Customers exclusively to local CSV files/folder on this computer.</span>
+          </span>
+        </label>
+        <label class="drawer-mode-option" data-csv-mode="lan">
+          <input type="radio" name="csv-storage-mode" value="lan" onchange="onCsvStorageModeChange(this.value)">
+          <span>
+            <span class="drawer-mode-title">Shared LAN CSV Server (Multi-Register)</span>
+            <span class="drawer-mode-sub">Reads and writes all History and Customers exclusively via the host PC's LAN CSV server.</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="drawer-subsection" id="lan-csv-settings-box" style="margin-top:0; margin-bottom:14px;">
         <h3 style="margin-bottom:8px;">
-          <span>Shared LAN CSV Server (Optional Multi-Register Sync)</span>
+          <span>Shared LAN CSV Server</span>
           <span id="lan-csv-settings-badge" class="status-badge">Local CSV Mode</span>
         </h3>
         <p style="font-size:0.82rem; color:var(--muted); margin:0 0 10px 0;">
-          Enter the host PC's <code>CashDrawerBridge-FileServer.ahk</code> address (for example <code>http://192.168.2.100:9191</code>) to sync transactions and customers over your LAN. Leave blank to use local folder/file CSV saving.
+          Enter the host PC's <code>CashDrawerBridge-FileServer.ahk</code> address (for example <code>http://192.168.2.100:9191</code>). While Shared LAN mode is active, local CSV files are bypassed completely so all updates go directly to the LAN files.
         </p>
         <div class="form-row" style="margin-bottom:6px;">
           <label for="set-lan-csv-url" style="min-width:190px;">Shared LAN CSV Server URL:</label>
@@ -879,18 +908,31 @@
           <button type="button" class="btn-primary" id="settings-lan-sync-btn" style="background:var(--green);" onclick="syncAllFromLan({ manual: true })">Sync Now</button>
         </div>
       </div>
+
+      <div class="drawer-subsection" id="local-csv-settings-box" style="margin-top:0; margin-bottom:14px;">
+        <h3 style="margin-bottom:8px;">
+          <span>Local Auto-CSV Files (This PC)</span>
+          <span id="local-csv-settings-badge" class="status-badge online">Active</span>
+        </h3>
+        <p style="font-size:0.82rem; color:var(--muted); margin:0 0 10px 0;">
+          Link a local folder or individual CSV files on this PC for History and Customer auto-saving.
+        </p>
+        <div class="form-row" style="margin-bottom:6px;">
+          <button class="btn-primary" onclick="linkCsvFolder()">Select Auto-Save Folder (Both CSVs)</button>
+          <button class="btn-primary" onclick="linkCsvFile()">Select History CSV File</button>
+          <button class="btn-primary" onclick="linkCustomersCsvFile()">Select Customers CSV File</button>
+        </div>
+        <div id="saved-csv-hint" style="font-size:0.85rem; color:var(--muted);"></div>
+      </div>
+
       <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">
         Export your shop settings, buttons, tax rate, and target CSV filenames to a JSON file to back up or transfer to another computer.
       </p>
       <div class="form-row">
-        <button class="btn-primary" onclick="linkCsvFolder()">Select Auto-Save Folder (Both CSVs)</button>
-        <button class="btn-primary" onclick="linkCsvFile()">Select History CSV File</button>
-        <button class="btn-primary" onclick="linkCustomersCsvFile()">Select Customers CSV File</button>
         <button class="btn-primary" onclick="exportSettingsJSON()">Export Settings (.json)</button>
         <button class="btn-primary" onclick="document.getElementById('import-json-input').click()">Import Settings (.json)</button>
         <input type="file" id="import-json-input" accept=".json" style="display:none;" onchange="importSettingsJSON(event)">
       </div>
-      <div id="saved-csv-hint" style="font-size:0.85rem; color:var(--muted);"></div>
     </div>
   </div>
 </div>
@@ -1143,6 +1185,20 @@
         <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-address">Street Address</label>
         <input type="text" id="edit-cust-address" placeholder="Street Address" style="font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
       </div>
+      <div class="cust-row-3" style="margin-top:2px;">
+        <div>
+          <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-city">City</label>
+          <input type="text" id="edit-cust-city" placeholder="City" style="width:100%; font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+        </div>
+        <div>
+          <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-state">State</label>
+          <input type="text" id="edit-cust-state" placeholder="State" style="width:100%; font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+        </div>
+        <div>
+          <label style="font-size:0.84rem; color:var(--muted);" for="edit-cust-zip">Zip Code</label>
+          <input type="text" id="edit-cust-zip" placeholder="Zip Code" style="width:100%; font-size:0.95rem; margin:4px 0 0 0;" onkeydown="if(event.key==='Enter') saveCustomerEdit()">
+        </div>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn btn-clear" onclick="closeModal('customer-edit-modal')">Cancel</button>
@@ -1266,11 +1322,14 @@
     return raw.replace(/\/+$/, '');
   }
 
+  const LOCAL_CACHE_KEY = 'simplePOSLocalData';
+
   const defaultData = {
     shopName: "Lantean Systems",
     taxRate: 10.625,
     theme: "dark",
     printCustomerDefault: true,
+    csvStorageMode: "local",
     lanCsvServerUrl: "",
     csvFileName: "",
     customersCsvFileName: "",
@@ -1287,16 +1346,26 @@
     ],
     cashDrawer: Object.assign({}, defaultCashDrawerSettings),
     customers: [],
-    history: []
+    history: [],
+    pendingLanCustomerUpserts: []
   };
 
-  let appData = Object.assign({}, defaultData, JSON.parse(localStorage.getItem('simplePOSData') || 'null'));
+  let rawSavedData = null;
+  try {
+    rawSavedData = JSON.parse(localStorage.getItem('simplePOSData') || 'null');
+  } catch (e) { rawSavedData = null; }
+
+  let appData = Object.assign({}, defaultData, rawSavedData);
   appData.cashDrawer = normalizeDrawerSettings(appData.cashDrawer);
   appData.lanCsvServerUrl = normalizeLanServerUrl(appData.lanCsvServerUrl);
+  if (!rawSavedData || (rawSavedData.csvStorageMode !== 'lan' && rawSavedData.csvStorageMode !== 'local')) {
+    appData.csvStorageMode = appData.lanCsvServerUrl ? 'lan' : 'local';
+  }
   appData.receiptHero = String(appData.receiptHero || '');
   appData.receiptStyles = normalizeReceiptStyles(appData.receiptStyles);
   if (!Array.isArray(appData.customers)) appData.customers = [];
   if (!Array.isArray(appData.history)) appData.history = [];
+  if (!Array.isArray(appData.pendingLanCustomerUpserts)) appData.pendingLanCustomerUpserts = [];
   if (!Array.isArray(appData.items)) appData.items = defaultData.items.slice();
 
   let ticket = [];
@@ -1385,6 +1454,10 @@
   }
 
   async function restoreSavedCsvHandles() {
+    if (isLanStorageMode()) {
+      updateCsvStatusUI();
+      return;
+    }
     const savedDir = await loadHandleFromDB('csvDirectory');
     if (savedDir) {
       csvDirectoryHandle = savedDir;
@@ -1440,6 +1513,109 @@
     return normalizeLanServerUrl(appData.lanCsvServerUrl);
   }
 
+  function isLanStorageMode() {
+    return appData.csvStorageMode === 'lan';
+  }
+
+  function isLanReady() {
+    return isLanStorageMode() && !!getLanCsvUrl();
+  }
+
+  function stashLocalStorageSnapshot() {
+    try {
+      const localHistory = (appData.history || []).filter(t => t && !t.pendingLanSync);
+      const localCustomers = (appData.customers || []).map(c => normalizeCustomerObj(c));
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
+        history: localHistory,
+        customers: localCustomers
+      }));
+    } catch (e) {
+      console.warn('Could not stash local data snapshot:', e);
+    }
+  }
+
+  function restoreLocalStorageSnapshot() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY) || 'null');
+      if (cached && typeof cached === 'object') {
+        appData.history = Array.isArray(cached.history) ? cached.history : [];
+        appData.customers = Array.isArray(cached.customers) ? cached.customers.map(c => normalizeCustomerObj(c)) : [];
+      } else {
+        appData.history = [];
+        appData.customers = [];
+      }
+    } catch (e) {
+      appData.history = [];
+      appData.customers = [];
+    }
+  }
+
+  function setCsvStorageModeUI() {
+    const mode = isLanStorageMode() ? 'lan' : 'local';
+    document.querySelectorAll('input[name="csv-storage-mode"]').forEach(radio => {
+      radio.checked = radio.value === mode;
+    });
+    document.querySelectorAll('#csv-mode-group .drawer-mode-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.csvMode === mode);
+    });
+    const lanBox = document.getElementById('lan-csv-settings-box');
+    const localBox = document.getElementById('local-csv-settings-box');
+    if (lanBox) lanBox.style.display = mode === 'lan' ? 'block' : 'none';
+    if (localBox) localBox.style.display = mode === 'local' ? 'block' : 'none';
+  }
+
+  async function onCsvStorageModeChange(newMode, { silent = false } = {}) {
+    const targetMode = newMode === 'lan' ? 'lan' : 'local';
+    const prevMode = isLanStorageMode() ? 'lan' : 'local';
+    if (targetMode === prevMode) {
+      setCsvStorageModeUI();
+      updateCsvStatusUI();
+      return;
+    }
+
+    if (prevMode === 'local' && targetMode === 'lan') {
+      stashLocalStorageSnapshot();
+      appData.csvStorageMode = 'lan';
+      appData.history = (appData.history || []).filter(t => t && t.pendingLanSync === true);
+      appData.customers = [];
+      historyCurrentPage = 1;
+      customersCurrentPage = 1;
+      saveData();
+      setCsvStorageModeUI();
+      renderHistory();
+      renderCustomers();
+      updateCsvStatusUI();
+
+      if (getLanCsvUrl()) {
+        await syncAllFromLan({ silent, manual: !silent });
+      } else if (!silent) {
+        const lanInput = document.getElementById('set-lan-csv-url');
+        if (lanInput) setTimeout(() => lanInput.focus(), 50);
+        showToast('Shared LAN mode selected. Enter the LAN server URL and click Connect / Save.', 'info');
+      }
+      return;
+    }
+
+    if (prevMode === 'lan' && targetMode === 'local') {
+      appData.csvStorageMode = 'local';
+      lanCsvStatusState = 'unknown';
+      restoreLocalStorageSnapshot();
+      historyCurrentPage = 1;
+      customersCurrentPage = 1;
+      dismissLockBanner();
+      saveData();
+      setCsvStorageModeUI();
+      seedCustomersFromHistory();
+      renderHistory();
+      renderCustomers();
+      updateCsvStatusUI();
+      await restoreSavedCsvHandles();
+      if (!silent) {
+        showToast('Switched to Local CSV Files mode.', 'info');
+      }
+    }
+  }
+
   function enqueueLanCsvRequest(taskFn) {
     const run = lanCsvQueue.then(taskFn, taskFn);
     lanCsvQueue = run.catch(() => {});
@@ -1456,8 +1632,15 @@
   }
 
   async function handleCsvPillClick() {
-    if (getLanCsvUrl()) {
-      await syncAllFromLan({ manual: true });
+    if (isLanStorageMode()) {
+      if (getLanCsvUrl()) {
+        await syncAllFromLan({ manual: true });
+      } else {
+        switchTab('settings');
+        const lanInput = document.getElementById('set-lan-csv-url');
+        if (lanInput) setTimeout(() => lanInput.focus(), 60);
+        showToast('Enter your Shared LAN CSV Server URL to connect.', 'info');
+      }
       return;
     }
     if (csvDirectoryHandle && !csvDirectoryPermissionGranted) {
@@ -1493,6 +1676,10 @@
   }
 
   async function handleCustomersCsvPillClick() {
+    if (isLanStorageMode()) {
+      await handleCsvPillClick();
+      return;
+    }
     if (csvDirectoryHandle && !csvDirectoryPermissionGranted) {
       await handleCsvPillClick();
       return;
@@ -1606,10 +1793,18 @@
     const lanBadge = document.getElementById('lan-csv-settings-badge');
     const histSyncBtn = document.getElementById('history-lan-sync-btn');
     const custSyncBtn = document.getElementById('customers-lan-sync-btn');
+    const histLocalBtns = document.getElementById('history-local-csv-btns');
+    const custLocalBtns = document.getElementById('customers-local-csv-btns');
+    const histClearBtn = document.getElementById('history-clear-btn');
     const lanUrl = getLanCsvUrl();
 
-    if (lanUrl) {
+    setCsvStorageModeUI();
+
+    if (isLanStorageMode()) {
       custPill.style.display = 'none';
+      if (histLocalBtns) histLocalBtns.style.display = 'none';
+      if (custLocalBtns) custLocalBtns.style.display = 'none';
+      if (histClearBtn) histClearBtn.style.display = 'none';
       if (histSyncBtn) histSyncBtn.style.display = 'inline-block';
       if (custSyncBtn) custSyncBtn.style.display = 'inline-block';
 
@@ -1618,7 +1813,15 @@
       let badgeClass = 'status-badge warn';
       let badgeText = 'Connecting...';
 
-      if (lanCsvStatusState === 'connected') {
+      if (!lanUrl) {
+        pill.className = 'csv-pill needs-perm';
+        pill.innerText = '● LAN CSV: Set Server URL';
+        pill.title = 'Shared LAN mode active — Click to enter Server URL in Settings';
+        statusMsg = 'Shared LAN Mode — Enter Server URL in Settings';
+        statusColor = 'var(--amber)';
+        badgeClass = 'status-badge warn';
+        badgeText = 'URL Required';
+      } else if (lanCsvStatusState === 'connected') {
         pill.className = 'csv-pill linked';
         pill.innerText = '● LAN CSV: Connected';
         pill.title = `Connected to Shared LAN CSV Server (${lanUrl}) — Click to Sync Now`;
@@ -1638,7 +1841,7 @@
         pill.className = 'csv-pill error';
         pill.innerText = '● LAN CSV: Unreachable';
         pill.title = `Cannot reach ${lanUrl} — Click to retry sync`;
-        statusMsg = `LAN Server Unreachable (${lanUrl}) — Using local data`;
+        statusMsg = `LAN Server Unreachable (${lanUrl})`;
         statusColor = 'var(--red)';
         badgeClass = 'status-badge offline';
         badgeText = 'Unreachable';
@@ -1666,11 +1869,14 @@
       }
     } else {
       pill.title = 'Link or unlock auto-save CSV file(s) on disk';
+      if (histLocalBtns) histLocalBtns.style.display = 'inline-flex';
+      if (custLocalBtns) custLocalBtns.style.display = 'inline-flex';
+      if (histClearBtn) histClearBtn.style.display = 'inline-block';
       if (histSyncBtn) histSyncBtn.style.display = 'none';
       if (custSyncBtn) custSyncBtn.style.display = 'none';
       if (lanBadge) {
         lanBadge.className = 'status-badge';
-        lanBadge.innerText = 'Local CSV Mode';
+        lanBadge.innerText = 'Local CSV Mode Active';
       }
 
       if (csvDirectoryHandle && csvDirectoryPermissionGranted && csvFileHandle && customersCsvFileHandle) {
@@ -1747,15 +1953,16 @@
       if (custViewCount) custViewCount.innerText = countText;
     }
 
-    const hints = [];
-    if (lanUrl) hints.push(`Shared LAN CSV Server: ${lanUrl}`);
-    if (appData.csvFileName) hints.push(`History CSV: ${appData.csvFileName}`);
-    if (appData.customersCsvFileName) hints.push(`Customers CSV: ${appData.customersCsvFileName}`);
-    hint.innerText = hints.join('  |  ');
+    if (hint) {
+      const hints = [];
+      if (appData.csvFileName) hints.push(`History CSV: ${appData.csvFileName}`);
+      if (appData.customersCsvFileName) hints.push(`Customers CSV: ${appData.customersCsvFileName}`);
+      hint.innerText = hints.join('  |  ');
+    }
   }
 
-  const CSV_HEADER = "Date,Customer Name,Phone,Email,Address,Items,Subtotal,Discount,Tax,Total,Tendered,Change,Tender Type,Check Number\n";
-  const CUSTOMERS_CSV_HEADER = "Customer Name,Phone,Email,Address,Last Sale\n";
+  const CSV_HEADER = "Date,Customer Name,Phone,Email,Address,City,State,Zip Code,Items,Subtotal,Discount,Tax,Total,Tendered,Change,Tender Type,Check Number\n";
+  const CUSTOMERS_CSV_HEADER = "Customer Name,Phone,Email,Address,City,State,Zip Code,Last Sale\n";
 
   function csvEscape(val) {
     return `"${String(val || '').replace(/"/g, '""')}"`;
@@ -1808,20 +2015,72 @@
     return rows;
   }
 
+  function normalizeCustomerObj(cust) {
+    const c = cust || {};
+    return {
+      name: String(c.name || '').trim(),
+      phone: String(c.phone || '').trim(),
+      email: String(c.email || '').trim(),
+      address: String(c.address || '').trim(),
+      city: String(c.city || '').trim(),
+      state: String(c.state || '').trim(),
+      zip: String(c.zip || '').trim(),
+      lastSale: String(c.lastSale || '').trim()
+    };
+  }
+
+  function customersMatchExact(a, b) {
+    if (!a || !b) return false;
+    const na = normalizeCustomerObj(a);
+    const nb = normalizeCustomerObj(b);
+    return na.name === nb.name &&
+      na.phone === nb.phone &&
+      na.email === nb.email &&
+      na.address === nb.address &&
+      na.city === nb.city &&
+      na.state === nb.state &&
+      na.zip === nb.zip &&
+      na.lastSale === nb.lastSale;
+  }
+
   function buildCsvRow(tx) {
     const c = tx.customer || {};
     const itemsStr = tx.items.map(i => `${i.qty > 1 ? i.qty + 'x ' : ''}${i.name} ($${(i.price * i.qty).toFixed(2)})`).join(' | ');
     const tenderType = tx.tenderType || 'Cash';
     const checkNum = tenderType === 'Check' ? (tx.checkNumber || '') : '';
-    return `${csvEscape(tx.date)},${csvEscape(c.name)},${csvEscape(c.phone)},${csvEscape(c.email)},${csvEscape(c.address)},${csvEscape(itemsStr)},${tx.subtotal.toFixed(2)},${(tx.discountAmount || 0).toFixed(2)},${tx.tax.toFixed(2)},${tx.total.toFixed(2)},${tx.tendered.toFixed(2)},${tx.change.toFixed(2)},${csvEscape(tenderType)},${csvEscape(checkNum)}\n`;
+    return `${csvEscape(tx.date)},${csvEscape(c.name)},${csvEscape(c.phone)},${csvEscape(c.email)},${csvEscape(c.address)},${csvEscape(c.city)},${csvEscape(c.state)},${csvEscape(c.zip)},${csvEscape(itemsStr)},${tx.subtotal.toFixed(2)},${(tx.discountAmount || 0).toFixed(2)},${tx.tax.toFixed(2)},${tx.total.toFixed(2)},${tx.tendered.toFixed(2)},${tx.change.toFixed(2)},${csvEscape(tenderType)},${csvEscape(checkNum)}\n`;
   }
 
   function buildCustomerCsvRow(c) {
-    return `${csvEscape(c.name)},${csvEscape(c.phone)},${csvEscape(c.email)},${csvEscape(c.address)},${csvEscape(c.lastSale)}\n`;
+    return `${csvEscape(c.name)},${csvEscape(c.phone)},${csvEscape(c.email)},${csvEscape(c.address)},${csvEscape(c.city)},${csvEscape(c.state)},${csvEscape(c.zip)},${csvEscape(c.lastSale)}\n`;
   }
 
   function normalizePhoneDigits(phone) {
     return String(phone || '').replace(/\D/g, '');
+  }
+
+  function findMatchingCustomerIndex(list, cust) {
+    if (!Array.isArray(list) || !cust) return -1;
+    const exactIdx = list.findIndex(c => customersMatchExact(c, cust));
+    if (exactIdx !== -1) return exactIdx;
+
+    const normEmail = String(cust.email || '').trim().toLowerCase();
+    const normPhone = normalizePhoneDigits(cust.phone);
+    const normName = String(cust.name || '').trim().toLowerCase();
+    const addrNorm = String(cust.address || '').trim().toLowerCase();
+
+    return list.findIndex(c => {
+      if (normEmail && String(c.email || '').trim().toLowerCase() === normEmail) return true;
+      if (normPhone.length >= 7 && normalizePhoneDigits(c.phone) === normPhone) return true;
+      if (normName && String(c.name || '').trim().toLowerCase() === normName) {
+        const cPhone = normalizePhoneDigits(c.phone);
+        const cAddr = String(c.address || '').trim().toLowerCase();
+        const phoneCompatible = !normPhone || !cPhone || normPhone === cPhone;
+        const addrCompatible = !addrNorm || !cAddr || addrNorm === cAddr;
+        return phoneCompatible && addrCompatible;
+      }
+      return false;
+    });
   }
 
   function upsertCustomer(cust, saleDate, preferExistingFields) {
@@ -1830,38 +2089,31 @@
     const phone = String(cust.phone || '').trim();
     const email = String(cust.email || '').trim();
     const address = String(cust.address || '').trim();
-    if (!name && !phone && !email && !address) return false;
+    const city = String(cust.city || '').trim();
+    const state = String(cust.state || '').trim();
+    const zip = String(cust.zip || '').trim();
+    if (!name && !phone && !email && !address && !city && !state && !zip) return false;
 
-    const normEmail = email.toLowerCase();
-    const normPhone = normalizePhoneDigits(phone);
-    const normName = name.toLowerCase();
-
-    const existing = appData.customers.find(c => {
-      if (normEmail && String(c.email || '').trim().toLowerCase() === normEmail) return true;
-      if (normPhone.length >= 7 && normalizePhoneDigits(c.phone) === normPhone) return true;
-      if (normName && String(c.name || '').trim().toLowerCase() === normName) {
-        const cPhone = normalizePhoneDigits(c.phone);
-        const cAddr = String(c.address || '').trim().toLowerCase();
-        const addrNorm = address.toLowerCase();
-        const phoneCompatible = !normPhone || !cPhone || normPhone === cPhone;
-        const addrCompatible = !addrNorm || !cAddr || addrNorm === cAddr;
-        return phoneCompatible && addrCompatible;
-      }
-      return false;
-    });
-
-    if (existing) {
+    const existingIdx = findMatchingCustomerIndex(appData.customers, { name, phone, email, address, city, state, zip });
+    if (existingIdx !== -1) {
+      const existing = appData.customers[existingIdx];
       if (preferExistingFields) {
         if (!existing.name && name) existing.name = name;
         if (!existing.phone && phone) existing.phone = phone;
         if (!existing.email && email) existing.email = email;
         if (!existing.address && address) existing.address = address;
+        if (!existing.city && city) existing.city = city;
+        if (!existing.state && state) existing.state = state;
+        if (!existing.zip && zip) existing.zip = zip;
         if (!existing.lastSale && saleDate) existing.lastSale = saleDate;
       } else {
         if (name) existing.name = name;
         if (phone) existing.phone = phone;
         if (email) existing.email = email;
         if (address) existing.address = address;
+        if (city) existing.city = city;
+        if (state) existing.state = state;
+        if (zip) existing.zip = zip;
         if (saleDate) existing.lastSale = saleDate;
       }
       return true;
@@ -1872,12 +2124,16 @@
       phone,
       email,
       address,
+      city,
+      state,
+      zip,
       lastSale: saleDate || new Date().toLocaleString()
     });
     return true;
   }
 
   function seedCustomersFromHistory() {
+    if (isLanStorageMode()) return;
     if (!Array.isArray(appData.history) || appData.history.length === 0) return;
     let changed = false;
     for (let i = appData.history.length - 1; i >= 0; i--) {
@@ -1889,28 +2145,53 @@
     if (changed) saveData();
   }
 
-  function mergeCustomersCsvText(csvText) {
-    let diskCount = 0;
-    if (csvText && csvText.trim().length > 0) {
-      const rows = parseCsvText(csvText);
-      if (rows.length > 0) {
-        const firstRowJoined = rows[0].join(',').toLowerCase();
-        const startIdx = firstRowJoined.includes('name') && (firstRowJoined.includes('phone') || firstRowJoined.includes('email')) ? 1 : 0;
-        for (let i = startIdx; i < rows.length; i++) {
-          const r = rows[i];
-          if (!r || r.every(cell => !String(cell || '').trim())) continue;
-          diskCount++;
-          upsertCustomer({
-            name: r[0] || '',
-            phone: r[1] || '',
-            email: r[2] || '',
-            address: r[3] || ''
-          }, r[4] || '', true);
-        }
-        saveData();
+  function parseCustomersCsvText(csvText) {
+    const parsed = [];
+    if (!csvText || csvText.trim().length === 0) return parsed;
+    const rows = parseCsvText(csvText);
+    if (rows.length === 0) return parsed;
+
+    const firstRowJoined = rows[0].join(',').toLowerCase();
+    const hasHeader = firstRowJoined.includes('name') && (firstRowJoined.includes('phone') || firstRowJoined.includes('email'));
+    const startIdx = hasHeader ? 1 : 0;
+
+    for (let i = startIdx; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || r.every(cell => !String(cell || '').trim())) continue;
+      if (r.length >= 8) {
+        parsed.push({
+          name: String(r[0] || '').trim(),
+          phone: String(r[1] || '').trim(),
+          email: String(r[2] || '').trim(),
+          address: String(r[3] || '').trim(),
+          city: String(r[4] || '').trim(),
+          state: String(r[5] || '').trim(),
+          zip: String(r[6] || '').trim(),
+          lastSale: String(r[7] || '').trim()
+        });
+      } else {
+        parsed.push({
+          name: String(r[0] || '').trim(),
+          phone: String(r[1] || '').trim(),
+          email: String(r[2] || '').trim(),
+          address: String(r[3] || '').trim(),
+          city: '',
+          state: '',
+          zip: '',
+          lastSale: String(r[4] || '').trim()
+        });
       }
     }
-    return diskCount;
+    return parsed;
+  }
+
+  function mergeCustomersCsvText(csvText) {
+    const parsed = parseCustomersCsvText(csvText);
+    parsed.forEach(c => {
+      upsertCustomer(c, c.lastSale, true);
+    });
+    if (parsed.length > 0) saveData();
+    return parsed.length;
   }
 
   function parseHistoryItemsStr(itemsStr) {
@@ -1970,9 +2251,33 @@
     }
   }
 
+  function buildCustomersCsvString(customers) {
+    let csv = CUSTOMERS_CSV_HEADER;
+    (customers || []).forEach(c => {
+      csv += buildCustomerCsvRow(c);
+    });
+    return csv;
+  }
+
+  function applyPendingLanCustomerUpserts() {
+    if (!Array.isArray(appData.pendingLanCustomerUpserts) || appData.pendingLanCustomerUpserts.length === 0) {
+      return false;
+    }
+    let changed = false;
+    appData.pendingLanCustomerUpserts.forEach(item => {
+      if (item && item.customer) {
+        if (upsertCustomer(item.customer, item.saleDate, false)) {
+          changed = true;
+        }
+      }
+    });
+    return changed;
+  }
+
   async function syncCustomersWithCsv({ silent = false } = {}) {
-    const lanUrl = getLanCsvUrl();
-    if (lanUrl) {
+    if (isLanStorageMode()) {
+      const lanUrl = getLanCsvUrl();
+      if (!lanUrl) return false;
       return enqueueLanCsvRequest(async () => {
         try {
           const res = await lanCsvFetch('/csv/customers', { method: 'GET' });
@@ -1984,14 +2289,15 @@
           }
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const existingText = await res.text();
-          const diskCount = mergeCustomersCsvText(existingText);
-          if (diskCount === 0 && appData.customers.length > 0) {
-            let csv = CUSTOMERS_CSV_HEADER;
-            appData.customers.forEach(c => { csv += buildCustomerCsvRow(c); });
+          // LAN CSV is authoritative in LAN mode — replace in-memory customers rather than merging stale local ones
+          appData.customers = parseCustomersCsvText(existingText);
+
+          // If any offline LAN-mode sales happened while server was unreachable, replay their customer updates now
+          if (applyPendingLanCustomerUpserts()) {
             const postRes = await lanCsvFetch('/csv/customers', {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-              body: csv,
+              body: buildCustomersCsvString(appData.customers),
               timeoutMs: 8000
             });
             if (postRes.status === 500) {
@@ -2001,7 +2307,10 @@
               return false;
             }
             if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
+            appData.pendingLanCustomerUpserts = [];
           }
+
+          saveData();
           lanCsvStatusState = 'connected';
           dismissLockBanner();
           renderCustomers();
@@ -2012,21 +2321,21 @@
           lanCsvStatusState = 'offline';
           updateCsvStatusUI();
           if (!silent) {
-            showToast(`LAN CSV server unreachable (${lanUrl}). Working with local customer list.`, 'warn');
+            showToast(`LAN CSV server unreachable (${lanUrl}).`, 'warn');
           }
           return false;
         }
       });
     }
 
-    if (!customersCsvFileHandle) return;
+    if (!customersCsvFileHandle) return false;
     try {
       if (!customersCsvPermissionGranted) {
         const perm = await customersCsvFileHandle.requestPermission({ mode: 'readwrite' });
         customersCsvPermissionGranted = (perm === 'granted');
         if (!customersCsvPermissionGranted) {
           updateCsvStatusUI();
-          return;
+          return false;
         }
       }
 
@@ -2039,35 +2348,72 @@
       }
       renderCustomers();
       updateCsvStatusUI();
+      return true;
     } catch (err) {
       console.error("Customers CSV sync failed:", err);
       handleCsvWriteError(err, customersCsvFileHandle, 'customers');
+      return false;
     }
   }
 
-  async function writeCustomersToCSV({ skipMerge = false } = {}) {
-    const lanUrl = getLanCsvUrl();
-    if (lanUrl) {
+  async function writeCustomersToCSV({ skipMerge = false, upsert = null, editCustomer = null, deleteCustomer = null } = {}) {
+    if (isLanStorageMode()) {
+      const lanUrl = getLanCsvUrl();
+      if (!lanUrl) {
+        if (upsert && upsert.customer) {
+          appData.pendingLanCustomerUpserts.push({ customer: upsert.customer, saleDate: upsert.saleDate });
+          saveData();
+        }
+        return false;
+      }
+
       return enqueueLanCsvRequest(async () => {
         try {
-          if (!skipMerge) {
-            const getRes = await lanCsvFetch('/csv/customers', { method: 'GET' });
-            if (getRes.status === 500) {
-              lanCsvStatusState = 'locked';
-              showLanLockBanner('register-customers.csv');
-              updateCsvStatusUI();
-              return false;
+          const getRes = await lanCsvFetch('/csv/customers', { method: 'GET' });
+          if (getRes.status === 500) {
+            if (upsert && upsert.customer) {
+              appData.pendingLanCustomerUpserts.push({ customer: upsert.customer, saleDate: upsert.saleDate });
+              saveData();
             }
-            if (!getRes.ok) throw new Error(`HTTP ${getRes.status}`);
-            const serverText = await getRes.text();
-            mergeCustomersCsvText(serverText);
+            lanCsvStatusState = 'locked';
+            showLanLockBanner('register-customers.csv');
+            updateCsvStatusUI();
+            return false;
+          }
+          if (!getRes.ok) throw new Error(`HTTP ${getRes.status}`);
+
+          const serverText = await getRes.text();
+          appData.customers = parseCustomersCsvText(serverText);
+
+          // Replay any previously queued offline LAN-mode updates first
+          applyPendingLanCustomerUpserts();
+
+          // Apply the current operation on top of the authoritative LAN list
+          if (upsert && upsert.customer) {
+            upsertCustomer(upsert.customer, upsert.saleDate, false);
+          }
+          if (editCustomer && editCustomer.next) {
+            const nextCust = normalizeCustomerObj(editCustomer.next);
+            if (editCustomer.prev) {
+              const idx = findMatchingCustomerIndex(appData.customers, editCustomer.prev);
+              if (idx !== -1) {
+                nextCust.lastSale = appData.customers[idx].lastSale || editCustomer.prev.lastSale || '';
+                appData.customers[idx] = nextCust;
+              } else {
+                appData.customers.unshift(nextCust);
+              }
+            } else {
+              appData.customers.unshift(nextCust);
+            }
+          }
+          if (deleteCustomer) {
+            const idx = findMatchingCustomerIndex(appData.customers, deleteCustomer);
+            if (idx !== -1) {
+              appData.customers.splice(idx, 1);
+            }
           }
 
-          let csv = CUSTOMERS_CSV_HEADER;
-          appData.customers.forEach(c => {
-            csv += buildCustomerCsvRow(c);
-          });
-
+          const csv = buildCustomersCsvString(appData.customers);
           const postRes = await lanCsvFetch('/csv/customers', {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -2075,6 +2421,10 @@
             timeoutMs: 8000
           });
           if (postRes.status === 500) {
+            if (upsert && upsert.customer) {
+              appData.pendingLanCustomerUpserts.push({ customer: upsert.customer, saleDate: upsert.saleDate });
+              saveData();
+            }
             lanCsvStatusState = 'locked';
             showLanLockBanner('register-customers.csv');
             updateCsvStatusUI();
@@ -2082,6 +2432,8 @@
           }
           if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
 
+          appData.pendingLanCustomerUpserts = [];
+          saveData();
           lanCsvStatusState = 'connected';
           dismissLockBanner();
           renderCustomers();
@@ -2089,36 +2441,38 @@
           return true;
         } catch (err) {
           console.error('LAN Customers CSV write failed:', err);
+          if (upsert && upsert.customer) {
+            appData.pendingLanCustomerUpserts.push({ customer: upsert.customer, saleDate: upsert.saleDate });
+            saveData();
+          }
           lanCsvStatusState = 'offline';
           updateCsvStatusUI();
-          showToast('LAN CSV server unreachable — customer changes saved locally.', 'warn');
+          showToast('LAN CSV server unreachable — customer update queued for sync.', 'warn');
           return false;
         }
       });
     }
 
-    if (!customersCsvFileHandle) return;
+    if (!customersCsvFileHandle) return false;
     try {
       if (!customersCsvPermissionGranted) {
         const perm = await customersCsvFileHandle.requestPermission({ mode: 'readwrite' });
         customersCsvPermissionGranted = (perm === 'granted');
         updateCsvStatusUI();
-        if (!customersCsvPermissionGranted) return;
+        if (!customersCsvPermissionGranted) return false;
       }
 
-      let csv = CUSTOMERS_CSV_HEADER;
-      appData.customers.forEach(c => {
-        csv += buildCustomerCsvRow(c);
-      });
-
+      const csv = buildCustomersCsvString(appData.customers);
       const writable = await customersCsvFileHandle.createWritable();
       await writable.write(csv);
       await writable.close();
       dismissLockBanner();
       updateCsvStatusUI();
+      return true;
     } catch (err) {
       console.error("Customers CSV write failed:", err);
       handleCsvWriteError(err, customersCsvFileHandle, 'customers');
+      return false;
     }
   }
 
@@ -2137,8 +2491,13 @@
   }
 
   async function appendTransactionToCSV(tx) {
-    const lanUrl = getLanCsvUrl();
-    if (lanUrl) {
+    if (isLanStorageMode()) {
+      const lanUrl = getLanCsvUrl();
+      if (!lanUrl) {
+        tx.pendingLanSync = true;
+        saveData();
+        return false;
+      }
       return enqueueLanCsvRequest(async () => {
         try {
           const res = await lanCsvFetch('/csv/history/append', {
@@ -2168,19 +2527,19 @@
           saveData();
           lanCsvStatusState = 'offline';
           updateCsvStatusUI();
-          showToast('LAN CSV server unreachable — transaction saved locally on this register.', 'warn');
+          showToast('LAN CSV server unreachable — transaction queued for sync.', 'warn');
           return false;
         }
       });
     }
 
-    if (!csvFileHandle) return;
+    if (!csvFileHandle) return false;
     try {
       if (!csvPermissionGranted) {
         const perm = await csvFileHandle.requestPermission({ mode: 'readwrite' });
         csvPermissionGranted = (perm === 'granted');
         updateCsvStatusUI();
-        if (!csvPermissionGranted) return;
+        if (!csvPermissionGranted) return false;
       }
 
       const file = await csvFileHandle.getFile();
@@ -2195,19 +2554,21 @@
       await writable.write(existingText + buildCsvRow(tx));
       await writable.close();
       dismissLockBanner();
+      return true;
     } catch (err) {
       console.error("Auto-CSV write failed:", err);
       handleCsvWriteError(err, csvFileHandle, 'history');
+      return false;
     }
   }
 
   async function syncHistoryFromLan({ silent = false } = {}) {
+    if (!isLanStorageMode()) return false;
     const lanUrl = getLanCsvUrl();
     if (!lanUrl) return false;
 
     return enqueueLanCsvRequest(async () => {
       try {
-        // Flush any offline-queued local sales chronologically before reading shared history
         const pending = appData.history.filter(t => t && t.pendingLanSync === true).reverse();
         for (const ptx of pending) {
           const pushRes = await lanCsvFetch('/csv/history/append', {
@@ -2249,37 +2610,49 @@
           const rows = parseCsvText(text);
           if (rows.length > 0) {
             const firstRowJoined = rows[0].join(',').toLowerCase();
-            const startIdx = (firstRowJoined.includes('date') && firstRowJoined.includes('total')) ? 1 : 0;
+            const hasHeader = firstRowJoined.includes('date') && firstRowJoined.includes('total');
+            const startIdx = hasHeader ? 1 : 0;
+
             for (let i = startIdx; i < rows.length; i++) {
               const r = rows[i];
               if (!r || r.every(cell => !String(cell || '').trim())) continue;
-              const custName = (r[1] || '').trim();
-              const custPhone = (r[2] || '').trim();
-              const custEmail = (r[3] || '').trim();
-              const custAddress = (r[4] || '').trim();
-              const hasCust = !!(custName || custPhone || custEmail || custAddress);
-              const tenderType = (r[12] || '').trim() || 'Cash';
-              const checkNumber = tenderType === 'Check' ? (r[13] || '').trim() : '';
+
+              const isGeoRow = r.length >= 17;
+              const custName = String(r[1] || '').trim();
+              const custPhone = String(r[2] || '').trim();
+              const custEmail = String(r[3] || '').trim();
+              const custAddress = String(r[4] || '').trim();
+              const custCity = isGeoRow ? String(r[5] || '').trim() : '';
+              const custState = isGeoRow ? String(r[6] || '').trim() : '';
+              const custZip = isGeoRow ? String(r[7] || '').trim() : '';
+              const offset = isGeoRow ? 3 : 0;
+
+              const hasCust = !!(custName || custPhone || custEmail || custAddress || custCity || custState || custZip);
+              const tenderType = String(r[12 + offset] || '').trim() || 'Cash';
+              const checkNumber = tenderType === 'Check' ? String(r[13 + offset] || '').trim() : '';
 
               const parsedTx = {
                 id: i + 1,
-                date: (r[0] || '').trim(),
+                date: String(r[0] || '').trim(),
                 customer: {
                   name: custName,
                   phone: custPhone,
                   email: custEmail,
                   address: custAddress,
+                  city: custCity,
+                  state: custState,
+                  zip: custZip,
                   printOnReceipt: hasCust && (appData.printCustomerDefault !== false),
                   hasData: hasCust
                 },
-                items: parseHistoryItemsStr(r[5] || ''),
-                subtotal: parseFloat(r[6]) || 0,
+                items: parseHistoryItemsStr(r[5 + offset] || ''),
+                subtotal: parseFloat(r[6 + offset]) || 0,
                 discountLabel: '',
-                discountAmount: parseFloat(r[7]) || 0,
-                tax: parseFloat(r[8]) || 0,
-                total: parseFloat(r[9]) || 0,
-                tendered: parseFloat(r[10]) || 0,
-                change: parseFloat(r[11]) || 0,
+                discountAmount: parseFloat(r[7 + offset]) || 0,
+                tax: parseFloat(r[8 + offset]) || 0,
+                total: parseFloat(r[9 + offset]) || 0,
+                tendered: parseFloat(r[10 + offset]) || 0,
+                change: parseFloat(r[11 + offset]) || 0,
                 tenderType,
                 checkNumber,
                 pendingLanSync: false
@@ -2301,7 +2674,6 @@
           }
         }
 
-        // Preserve any unsynced local rows not yet present on the server
         appData.history.forEach((localTx, idx) => {
           if (localTx && localTx.pendingLanSync && !seenSigs.has(getTxSignature(localTx))) {
             importedEntries.push({ tx: localTx, order: 1000000 + (appData.history.length - idx) });
@@ -2327,7 +2699,7 @@
         lanCsvStatusState = 'offline';
         updateCsvStatusUI();
         if (!silent) {
-          showToast(`LAN CSV server unreachable (${lanUrl}). Showing local history.`, 'warn');
+          showToast(`LAN CSV server unreachable (${lanUrl}).`, 'warn');
         }
         return false;
       }
@@ -2335,6 +2707,13 @@
   }
 
   async function syncAllFromLan({ silent = false, manual = false } = {}) {
+    if (!isLanStorageMode()) {
+      if (manual) {
+        showToast('Switch to Shared LAN CSV Server mode to sync with a LAN host.', 'info');
+      }
+      return false;
+    }
+
     if (manual) {
       const inputEl = document.getElementById('set-lan-csv-url');
       if (inputEl && inputEl.value.trim() && normalizeLanServerUrl(inputEl.value) !== getLanCsvUrl()) {
@@ -2346,7 +2725,7 @@
     const lanUrl = getLanCsvUrl();
     if (!lanUrl) {
       if (manual) {
-        showToast('Enter a Shared LAN CSV Server URL first, or use the local CSV buttons.', 'info');
+        showToast('Enter a Shared LAN CSV Server URL first.', 'warn');
       }
       return false;
     }
@@ -2367,7 +2746,7 @@
       if (lanCsvStatusState === 'locked') {
         showToast('Host CSV file is locked by Excel/Calc on the host PC.', 'error');
       } else {
-        showToast(`Could not reach LAN CSV server at ${lanUrl}. Register remains active locally.`, 'warn');
+        showToast(`Could not reach LAN CSV server at ${lanUrl}.`, 'warn');
       }
     }
     return false;
@@ -2381,11 +2760,17 @@
     saveData();
 
     if (!normalized) {
-      lanCsvStatusState = 'unknown';
-      dismissLockBanner();
-      updateCsvStatusUI();
-      showToast('Shared LAN CSV Server cleared. Reverted to local CSV file/folder mode.', 'info');
+      if (isLanStorageMode()) {
+        await onCsvStorageModeChange('local', { silent: true });
+      } else {
+        updateCsvStatusUI();
+      }
+      showToast('Shared LAN CSV Server URL cleared. Switched to Local Files mode.', 'info');
       return;
+    }
+
+    if (!isLanStorageMode()) {
+      await onCsvStorageModeChange('lan', { silent: true });
     }
 
     const ok = await syncAllFromLan({ manual: true });
@@ -2428,12 +2813,15 @@
 
   async function init() {
     applyTheme(appData.theme || 'dark');
-    seedCustomersFromHistory();
+    if (!isLanStorageMode()) {
+      seedCustomersFromHistory();
+    }
     document.getElementById('header-shop-name').innerText = appData.shopName;
     document.getElementById('set-shop-name').value = appData.shopName;
     document.getElementById('set-tax-rate').value = appData.taxRate;
     const lanInput = document.getElementById('set-lan-csv-url');
     if (lanInput) lanInput.value = getLanCsvUrl();
+    setCsvStorageModeUI();
     document.getElementById('set-receipt-hero').value = appData.receiptHero || '';
     document.getElementById('set-receipt-top').value = appData.receiptTop;
     document.getElementById('set-receipt-bottom').value = appData.receiptBottom;
@@ -2449,9 +2837,14 @@
     renderSettingsItems();
     renderHistory();
     renderCustomers();
-    await restoreSavedCsvHandles();
-    if (getLanCsvUrl()) {
-      await syncAllFromLan({ silent: true });
+    updateCsvStatusUI();
+
+    if (isLanStorageMode()) {
+      if (getLanCsvUrl()) {
+        await syncAllFromLan({ silent: true });
+      }
+    } else {
+      await restoreSavedCsvHandles();
     }
     await initCashDrawer();
   }
@@ -2471,7 +2864,7 @@
     const tabBtn = document.getElementById(tabId);
     if (tabBtn) tabBtn.classList.add('active');
 
-    if ((tab === 'history' || tab === 'customers') && getLanCsvUrl()) {
+    if ((tab === 'history' || tab === 'customers') && isLanReady()) {
       syncAllFromLan({ silent: true });
     }
   }
@@ -2489,7 +2882,9 @@
     const name = document.getElementById('cust-name').value.trim();
     const phone = document.getElementById('cust-phone').value.trim();
     const email = document.getElementById('cust-email').value.trim();
-    const display = name || phone || email;
+    const address = document.getElementById('cust-address').value.trim();
+    const city = document.getElementById('cust-city').value.trim();
+    const display = name || phone || email || address || city;
     document.getElementById('cust-toggle-label').innerText = display
       ? `Customer: ${display}`
       : '+ Add Customer Info (Optional)';
@@ -2500,9 +2895,12 @@
     const phone = document.getElementById('cust-phone').value.trim();
     const email = document.getElementById('cust-email').value.trim();
     const address = document.getElementById('cust-address').value.trim();
+    const city = document.getElementById('cust-city').value.trim();
+    const state = document.getElementById('cust-state').value.trim();
+    const zip = document.getElementById('cust-zip').value.trim();
     const printOnReceipt = document.getElementById('cust-print-check').checked;
-    const hasData = !!(name || phone || email || address);
-    return { name, phone, email, address, printOnReceipt, hasData };
+    const hasData = !!(name || phone || email || address || city || state || zip);
+    return { name, phone, email, address, city, state, zip, printOnReceipt, hasData };
   }
 
   function clearCustomerData() {
@@ -2510,6 +2908,9 @@
     document.getElementById('cust-phone').value = '';
     document.getElementById('cust-email').value = '';
     document.getElementById('cust-address').value = '';
+    document.getElementById('cust-city').value = '';
+    document.getElementById('cust-state').value = '';
+    document.getElementById('cust-zip').value = '';
     document.getElementById('cust-print-check').checked = appData.printCustomerDefault !== false;
     hideCustomerSuggestions();
     updateCustLabel();
@@ -2526,12 +2927,18 @@
       const phoneDigits = normalizePhoneDigits(c.phone);
       const email = String(c.email || '').toLowerCase();
       const address = String(c.address || '').toLowerCase();
+      const city = String(c.city || '').toLowerCase();
+      const state = String(c.state || '').toLowerCase();
+      const zip = String(c.zip || '').toLowerCase();
 
       if (fieldId === 'cust-name') return name.includes(q);
       if (fieldId === 'cust-phone') return phone.includes(q) || (qDigits.length >= 2 && phoneDigits.includes(qDigits));
       if (fieldId === 'cust-email') return email.includes(q);
       if (fieldId === 'cust-address') return address.includes(q);
-      return name.includes(q) || phone.includes(q) || email.includes(q) || address.includes(q);
+      if (fieldId === 'cust-city') return city.includes(q);
+      if (fieldId === 'cust-state') return state.includes(q);
+      if (fieldId === 'cust-zip') return zip.includes(q);
+      return name.includes(q) || phone.includes(q) || email.includes(q) || address.includes(q) || city.includes(q) || state.includes(q) || zip.includes(q);
     }).slice(0, 8);
   }
 
@@ -2547,8 +2954,9 @@
     }
 
     box.innerHTML = matches.map((c, idx) => {
-      const details = [c.phone, c.email, c.address].filter(Boolean).join(' • ');
-      const title = c.name || c.phone || c.email || c.address;
+      const loc = [[c.city, c.state].filter(Boolean).join(', '), c.zip].filter(Boolean).join(' ').trim();
+      const details = [c.phone, c.email, c.address, loc].filter(Boolean).join(' • ');
+      const title = c.name || c.phone || c.email || c.address || loc;
       return `
         <div class="cust-suggestion-item${idx === activeCustSuggestionIndex ? ' active' : ''}" onmousedown="event.preventDefault(); selectCustomerSuggestion(${idx})">
           <strong>${escapeHtml(title)}</strong>
@@ -2608,6 +3016,9 @@
     document.getElementById('cust-phone').value = c.phone || '';
     document.getElementById('cust-email').value = c.email || '';
     document.getElementById('cust-address').value = c.address || '';
+    document.getElementById('cust-city').value = c.city || '';
+    document.getElementById('cust-state').value = c.state || '';
+    document.getElementById('cust-zip').value = c.zip || '';
     updateCustLabel();
     hideCustomerSuggestions();
   }
@@ -2873,7 +3284,7 @@
     // Auto-write to linked CSV files ONLY on new completed sales
     await appendTransactionToCSV(tx);
     if (customer && customer.hasData) {
-      await writeCustomersToCSV();
+      await writeCustomersToCSV({ upsert: { customer, saleDate: tx.date } });
     }
 
     closeModal('checkout-modal');
@@ -3004,7 +3415,10 @@
         name: 'Alex Morgan',
         phone: '(555) 234-5678',
         email: 'alex@example.com',
-        address: '123 Main St'
+        address: '123 Main St',
+        city: 'Orlando',
+        state: 'FL',
+        zip: '32801'
       },
       items: [
         { name: 'OS Installation', price: 125.00, qty: 1 },
@@ -3043,6 +3457,9 @@
       if (tx.customer.phone) lines.push(`Phone: ${escapeHtml(tx.customer.phone)}`);
       if (tx.customer.email) lines.push(`Email: ${escapeHtml(tx.customer.email)}`);
       if (tx.customer.address) lines.push(`Addr: ${escapeHtml(tx.customer.address)}`);
+      const cityState = [tx.customer.city, tx.customer.state].filter(Boolean).join(', ');
+      const cityStateZip = [cityState, tx.customer.zip].filter(Boolean).join(' ').trim();
+      if (cityStateZip) lines.push(escapeHtml(cityStateZip));
       if (lines.length > 0) {
         custHtml = `<div class="r-left r-cust r-sec-customer">${lines.join('<br>')}</div><div class="r-line"></div>`;
       }
@@ -3244,6 +3661,7 @@
       taxRate: appData.taxRate,
       theme: appData.theme,
       printCustomerDefault: appData.printCustomerDefault,
+      csvStorageMode: appData.csvStorageMode,
       lanCsvServerUrl: appData.lanCsvServerUrl,
       csvFileName: appData.csvFileName,
       customersCsvFileName: appData.customersCsvFileName,
@@ -3273,6 +3691,11 @@
         if (imported.theme !== undefined) appData.theme = imported.theme;
         if (imported.printCustomerDefault !== undefined) appData.printCustomerDefault = imported.printCustomerDefault;
         if (imported.lanCsvServerUrl !== undefined) appData.lanCsvServerUrl = normalizeLanServerUrl(imported.lanCsvServerUrl);
+        if (imported.csvStorageMode === 'lan' || imported.csvStorageMode === 'local') {
+          appData.csvStorageMode = imported.csvStorageMode;
+        } else if (imported.lanCsvServerUrl !== undefined) {
+          appData.csvStorageMode = appData.lanCsvServerUrl ? 'lan' : 'local';
+        }
         if (imported.csvFileName !== undefined) appData.csvFileName = imported.csvFileName;
         if (imported.customersCsvFileName !== undefined) appData.customersCsvFileName = imported.customersCsvFileName;
         if (imported.receiptHero !== undefined) appData.receiptHero = String(imported.receiptHero || '');
@@ -3347,12 +3770,15 @@
           const nameMatch = (c.name || '').toLowerCase().includes(q);
           const emailMatch = (c.email || '').toLowerCase().includes(q);
           const addrMatch = (c.address || '').toLowerCase().includes(q);
+          const cityMatch = (c.city || '').toLowerCase().includes(q);
+          const stateMatch = (c.state || '').toLowerCase().includes(q);
+          const zipMatch = (c.zip || '').toLowerCase().includes(q);
           const phoneRaw = (c.phone || '').toLowerCase();
           const phoneMatch = phoneRaw.includes(q) || (qDigits.length >= 3 && phoneRaw.replace(/\D/g, '').includes(qDigits));
           const itemsMatch = (tx.items || []).some(i => (i.name || '').toLowerCase().includes(q));
           const tenderMatch = (tx.tenderType || 'Cash').toLowerCase().includes(q);
           const checkMatch = (tx.checkNumber || '').toLowerCase().includes(q);
-          return nameMatch || emailMatch || addrMatch || phoneMatch || itemsMatch || tenderMatch || checkMatch;
+          return nameMatch || emailMatch || addrMatch || cityMatch || stateMatch || zipMatch || phoneMatch || itemsMatch || tenderMatch || checkMatch;
         })
       : indexedHistory;
 
@@ -3396,6 +3822,9 @@
           <td class="nowrap">${c.phone ? escapeHtml(c.phone) : dash}</td>
           <td>${c.email ? escapeHtml(c.email) : dash}</td>
           <td class="addr-col">${c.address ? escapeHtml(c.address) : dash}</td>
+          <td>${c.city ? escapeHtml(c.city) : dash}</td>
+          <td class="nowrap">${c.state ? escapeHtml(c.state) : dash}</td>
+          <td class="nowrap">${c.zip ? escapeHtml(c.zip) : dash}</td>
           <td class="items-col">${itemsSummary || dash}</td>
           <td class="num">$${Number(tx.subtotal || 0).toFixed(2)}</td>
           <td class="num" style="color:${discAmt > 0 ? 'var(--green)' : 'inherit'};">${discCell}</td>
@@ -3425,6 +3854,9 @@
               <th>Phone</th>
               <th>Email</th>
               <th>Address</th>
+              <th>City</th>
+              <th>State</th>
+              <th>Zip Code</th>
               <th>Items</th>
               <th class="num">Subtotal</th>
               <th class="num">Discount</th>
@@ -3508,9 +3940,12 @@
           const nameMatch = (c.name || '').toLowerCase().includes(q);
           const emailMatch = (c.email || '').toLowerCase().includes(q);
           const addrMatch = (c.address || '').toLowerCase().includes(q);
+          const cityMatch = (c.city || '').toLowerCase().includes(q);
+          const stateMatch = (c.state || '').toLowerCase().includes(q);
+          const zipMatch = (c.zip || '').toLowerCase().includes(q);
           const phoneRaw = (c.phone || '').toLowerCase();
           const phoneMatch = phoneRaw.includes(q) || (qDigits.length >= 2 && phoneRaw.replace(/\D/g, '').includes(qDigits));
-          return nameMatch || emailMatch || addrMatch || phoneMatch;
+          return nameMatch || emailMatch || addrMatch || cityMatch || stateMatch || zipMatch || phoneMatch;
         })
       : indexedCustomers;
 
@@ -3535,6 +3970,9 @@
         <td class="nowrap">${c.phone ? escapeHtml(c.phone) : dash}</td>
         <td>${c.email ? escapeHtml(c.email) : dash}</td>
         <td class="addr-col">${c.address ? escapeHtml(c.address) : dash}</td>
+        <td>${c.city ? escapeHtml(c.city) : dash}</td>
+        <td class="nowrap">${c.state ? escapeHtml(c.state) : dash}</td>
+        <td class="nowrap">${c.zip ? escapeHtml(c.zip) : dash}</td>
         <td class="nowrap">${c.lastSale ? escapeHtml(c.lastSale) : dash}</td>
         <td>
           <div class="history-actions-cell">
@@ -3554,6 +3992,9 @@
               <th>Phone</th>
               <th>Email</th>
               <th>Address</th>
+              <th>City</th>
+              <th>State</th>
+              <th>Zip Code</th>
               <th>Last Sale</th>
               <th>Actions</th>
             </tr>
@@ -3586,13 +4027,16 @@
   function openCustomerEditModal(index) {
     editingCustomerIndex = index;
     const isNew = index < 0 || index >= appData.customers.length;
-    const c = isNew ? { name: '', phone: '', email: '', address: '' } : appData.customers[index];
+    const c = isNew ? { name: '', phone: '', email: '', address: '', city: '', state: '', zip: '' } : appData.customers[index];
 
     document.getElementById('customer-edit-modal-title').innerText = isNew ? 'Add Customer' : 'Edit Customer';
     document.getElementById('edit-cust-name').value = c.name || '';
     document.getElementById('edit-cust-phone').value = c.phone || '';
     document.getElementById('edit-cust-email').value = c.email || '';
     document.getElementById('edit-cust-address').value = c.address || '';
+    document.getElementById('edit-cust-city').value = c.city || '';
+    document.getElementById('edit-cust-state').value = c.state || '';
+    document.getElementById('edit-cust-zip').value = c.zip || '';
     document.getElementById('customer-edit-modal').classList.add('active');
     setTimeout(() => document.getElementById('edit-cust-name').focus(), 50);
   }
@@ -3602,38 +4046,44 @@
     const phone = document.getElementById('edit-cust-phone').value.trim();
     const email = document.getElementById('edit-cust-email').value.trim();
     const address = document.getElementById('edit-cust-address').value.trim();
+    const city = document.getElementById('edit-cust-city').value.trim();
+    const state = document.getElementById('edit-cust-state').value.trim();
+    const zip = document.getElementById('edit-cust-zip').value.trim();
 
-    if (!name && !phone && !email && !address) {
-      showToast('Please enter at least one field (name, phone, email, or address).', 'warn');
+    if (!name && !phone && !email && !address && !city && !state && !zip) {
+      showToast('Please enter at least one customer field.', 'warn');
       return;
     }
 
     const isNew = editingCustomerIndex < 0 || editingCustomerIndex >= appData.customers.length;
+    let prevSnapshot = null;
+    let nextCustomer = null;
+
     if (isNew) {
-      appData.customers.unshift({
-        name,
-        phone,
-        email,
-        address,
-        lastSale: ''
-      });
+      nextCustomer = { name, phone, email, address, city, state, zip, lastSale: '' };
+      appData.customers.unshift(nextCustomer);
       customersCurrentPage = 1;
     } else {
       const existing = appData.customers[editingCustomerIndex];
-      appData.customers[editingCustomerIndex] = {
+      prevSnapshot = normalizeCustomerObj(existing);
+      nextCustomer = {
         name,
         phone,
         email,
         address,
+        city,
+        state,
+        zip,
         lastSale: existing.lastSale || ''
       };
+      appData.customers[editingCustomerIndex] = nextCustomer;
     }
 
     saveData();
     renderCustomers();
     updateCsvStatusUI();
     closeModal('customer-edit-modal');
-    await writeCustomersToCSV();
+    await writeCustomersToCSV({ editCustomer: { prev: prevSnapshot, next: nextCustomer } });
     showToast(isNew ? 'Customer added.' : 'Customer updated.', 'success');
   }
 
@@ -3641,7 +4091,7 @@
     if (index < 0 || index >= appData.customers.length) return;
     pendingDeleteCustomerIndex = index;
     const c = appData.customers[index];
-    const label = c.name || c.phone || c.email || c.address || 'this customer';
+    const label = c.name || c.phone || c.email || c.address || c.city || 'this customer';
     document.getElementById('customer-delete-message').innerText = `Are you sure you want to remove "${label}" from your saved customer list?`;
     document.getElementById('customer-delete-modal').classList.add('active');
   }
@@ -3651,13 +4101,14 @@
       closeModal('customer-delete-modal');
       return;
     }
+    const deletedSnapshot = normalizeCustomerObj(appData.customers[pendingDeleteCustomerIndex]);
     appData.customers.splice(pendingDeleteCustomerIndex, 1);
     pendingDeleteCustomerIndex = -1;
     saveData();
     renderCustomers();
     updateCsvStatusUI();
     closeModal('customer-delete-modal');
-    await writeCustomersToCSV({ skipMerge: true });
+    await writeCustomersToCSV({ skipMerge: true, deleteCustomer: deletedSnapshot });
     showToast('Customer removed from list.', 'info');
   }
 
