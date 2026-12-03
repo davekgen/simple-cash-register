@@ -466,6 +466,15 @@
   .r-center { text-align: center; }
   .r-left { text-align: left; }
   .r-line { border-top: 1px dashed #000; margin: 8px 0; }
+  .r-contact-card {
+    border: 2px solid #000000;
+    padding: 12px 10px;
+    box-sizing: border-box;
+  }
+  .r-contact-card .r-sec-hero + .r-sec-footer,
+  .r-contact-card .r-sec-top + .r-sec-footer {
+    margin-top: 10px;
+  }
   .r-row { display: flex; justify-content: space-between; margin: 4px 0; gap: 8px; }
   .r-cust-grid {
     display: grid;
@@ -670,6 +679,16 @@
     #print-area .r-line {
       border-top: 1px dashed #000000 !important;
       margin: 6px 0 !important;
+    }
+    #print-area .r-contact-card {
+      border: 2px solid #000000 !important;
+      padding: 12px 10px !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+    }
+    #print-area .r-contact-card .r-sec-hero + .r-sec-footer,
+    #print-area .r-contact-card .r-sec-top + .r-sec-footer {
+      margin-top: 10px !important;
     }
   }
 </style>
@@ -4251,13 +4270,62 @@
     const heroRaw = String(appData.receiptHero || '').trim();
     const topRaw = String(appData.receiptTop || '').trim();
     const bottomRaw = String(appData.receiptBottom || '').trim();
-    if (heroRaw) printCenteredBlock(heroRaw, 'hero');
-    if (topRaw) printCenteredBlock(topRaw, 'topHeader');
 
     if (tx && tx.isContactSlip) {
-      if ((heroRaw || topRaw) && bottomRaw) printDivider();
-      if (bottomRaw) printCenteredBlock(bottomRaw, 'footer');
+      const totalDots = paperWidth === 58 ? 384 : 576;
+      const boxEdgeLine = '+' + '-'.repeat(baseColsA - 2) + '+';
+      const boxBlankLine = '|' + ' '.repeat(baseColsA - 2) + '|';
+
+      const resetNormalFont = () => {
+        pushBytes(0x1B, 0x61, 0x00, 0x1B, 0x4D, 0x00, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00, 0x1B, 0x47, 0x00);
+      };
+
+      const printBoxedCenteredBlock = (text, secKey) => {
+        const cfg = styles[secKey] || { size: 9.5, weight: 500 };
+        const spec = mapSectionSizeToEscPos(Number(cfg.size) || 9.5, paperWidth);
+        const weight = Number(cfg.weight) || 500;
+        const boldFlag = weight >= 600 ? 1 : 0;
+        const doubleStrikeFlag = (weight === 500 || weight >= 700) ? 1 : 0;
+        const scaleX = ((spec.gsSize >> 4) & 0x0F) + 1;
+        const charDotW = (spec.font === 1 ? 9 : 12) * scaleX;
+        const innerDots = totalDots - 24;
+        const innerCols = Math.max(4, Math.floor(innerDots / charDotW));
+        const wrapCols = Math.max(4, innerCols - 2);
+        const extraSpaces = Math.max(0, Math.floor((innerDots - innerCols * charDotW) / 12));
+
+        const rawLines = String(text || '').split(/\r?\n/);
+        rawLines.forEach(raw => {
+          const wrapped = wrapEscPosWords(raw, wrapCols);
+          wrapped.forEach(line => {
+            const clipped = line.slice(0, innerCols);
+            const padLeft = Math.max(0, Math.floor((innerCols - clipped.length) / 2));
+            const padRight = Math.max(0, innerCols - clipped.length - padLeft);
+            resetNormalFont();
+            pushStr('|');
+            pushBytes(0x1B, 0x4D, spec.font, 0x1D, 0x21, spec.gsSize, 0x1B, 0x45, boldFlag, 0x1B, 0x47, doubleStrikeFlag);
+            pushStr(' '.repeat(padLeft) + clipped + ' '.repeat(padRight));
+            resetNormalFont();
+            pushLine(' '.repeat(extraSpaces) + '|');
+          });
+        });
+      };
+
+      resetNormalFont();
+      pushLine(boxEdgeLine);
+      pushLine(boxBlankLine);
+      if (heroRaw) printBoxedCenteredBlock(heroRaw, 'hero');
+      if (topRaw) printBoxedCenteredBlock(topRaw, 'topHeader');
+      if ((heroRaw || topRaw) && bottomRaw) {
+        resetNormalFont();
+        pushLine(boxBlankLine);
+      }
+      if (bottomRaw) printBoxedCenteredBlock(bottomRaw, 'footer');
+      resetNormalFont();
+      pushLine(boxBlankLine);
+      pushLine(boxEdgeLine);
     } else {
+      if (heroRaw) printCenteredBlock(heroRaw, 'hero');
+      if (topRaw) printCenteredBlock(topRaw, 'topHeader');
       if (heroRaw || topRaw) printDivider();
 
       // 2. Date
@@ -4532,14 +4600,53 @@
       const heroRaw = String(appData.receiptHero || '').trim();
       const topRaw = String(appData.receiptTop || '').trim();
       const bottomRaw = String(appData.receiptBottom || '').trim();
-      if (heroRaw) drawCenteredSection(heroRaw, 'hero', 2);
-      if (topRaw) drawCenteredSection(topRaw, 'topHeader', 4);
 
       if (tx && tx.isContactSlip) {
-        if ((heroRaw || topRaw) && bottomRaw) drawDividerOp();
-        if (bottomRaw) drawCenteredSection(appData.receiptBottom, 'footer', 4);
-        return y + 10;
+        const boxMarginX = 4;
+        const boxMarginTop = 4;
+        const innerPadX = paperWidth === 58 ? 16 : 22;
+        const cardContentW = widthDots - innerPadX * 2;
+        y = boxMarginTop + 18;
+
+        const drawCardCentered = (text, secKey, extraGapAfter = 4) => {
+          const st = styleProps(secKey);
+          const paras = String(text || '').split(/\r?\n/);
+          paras.forEach(p => {
+            const lines = p.trim() ? wrapCanvasLines(p, st.font, cardContentW) : [' '];
+            lines.forEach(line => {
+              if (shouldDraw && line.trim()) {
+                drawTextWithWeight(line, widthDots / 2, y, st, 'center');
+              }
+              y += st.lineHeight;
+            });
+          });
+          y += extraGapAfter;
+        };
+
+        if (heroRaw) drawCardCentered(heroRaw, 'hero', 2);
+        if (topRaw) drawCardCentered(topRaw, 'topHeader', 4);
+        if ((heroRaw || topRaw) && bottomRaw) y += 12;
+        if (bottomRaw) drawCardCentered(appData.receiptBottom, 'footer', 4);
+
+        const boxBottomY = y + 14;
+        if (shouldDraw) {
+          ctx.save();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([]);
+          ctx.strokeRect(
+            boxMarginX + 1.5,
+            boxMarginTop + 1.5,
+            widthDots - (boxMarginX * 2) - 3,
+            (boxBottomY - boxMarginTop) - 3
+          );
+          ctx.restore();
+        }
+        return boxBottomY + 6;
       }
+
+      if (heroRaw) drawCenteredSection(heroRaw, 'hero', 2);
+      if (topRaw) drawCenteredSection(topRaw, 'topHeader', 4);
 
       if (heroRaw || topRaw) drawDividerOp();
 
@@ -4748,12 +4855,10 @@
     const topHtml = topRaw
       ? `<div class="r-center r-sec-top">${escapeHtml(appData.receiptTop).replace(/\n/g, '<br>')}</div>`
       : '';
-    const headerHtml = `${heroHtml}${topHtml}`;
     const footerHtml = bottomRaw
       ? `<div class="r-center r-sec-footer">${escapeHtml(appData.receiptBottom).replace(/\n/g, '<br>')}</div>`
       : '';
-    const dividerHtml = (headerHtml && footerHtml) ? `<div class="r-line"></div>` : '';
-    return `${headerHtml}${dividerHtml}${footerHtml}`;
+    return `<div class="r-contact-card">${heroHtml}${topHtml}${footerHtml}</div>`;
   }
 
   async function printContactInfoSlip() {
