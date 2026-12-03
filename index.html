@@ -926,7 +926,7 @@
           </div>
 
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:6px;">
-            <span style="font-size:0.8rem; color:var(--muted);">Note: TCP Direct ESC/POS requires the updated CashDrawerBridge-FileServer.ahk (/print).</span>
+            <span style="font-size:0.8rem; color:var(--muted);">Note: TCP Direct ESC/POS requires CashDrawerBridge-FileServer.ahk (Host PC) or CashDrawerBridge-Client.ahk (Client PC).</span>
             <button type="button" class="btn-primary" style="background:#4b5563;" onclick="testEscPosReceiptPrint()">Test ESC/POS Receipt Print</button>
           </div>
         </div>
@@ -4560,7 +4560,7 @@
         const errMsg = (data && data.error)
           ? data.error
           : (res.status === 404
-              ? 'Bridge /print endpoint missing — restart using updated CashDrawerBridge-FileServer.ahk'
+              ? 'Bridge /print endpoint missing — restart using updated CashDrawerBridge-FileServer.ahk or CashDrawerBridge-Client.ahk'
               : `Bridge returned HTTP ${res.status}`);
         return { ok: false, error: errMsg };
       } catch (err) {
@@ -5485,7 +5485,7 @@
         bridgeBadge.innerText = 'Bridge Online';
       } else if (bridgeStatusState === 'offline') {
         bridgeBadge.className = 'status-badge offline';
-        bridgeBadge.innerText = 'Bridge Offline (Run cash-drawer-bridge.ahk)';
+        bridgeBadge.innerText = 'Bridge Offline (Run CashDrawerBridge-Client.ahk or FileServer.ahk)';
       } else {
         bridgeBadge.className = 'status-badge';
         bridgeBadge.innerText = 'Not Checked';
@@ -5624,7 +5624,7 @@
         bridgeStatusState = 'offline';
         updateCashDrawerUI();
         if (!silent) {
-          showToast('Bridge Offline — Make sure cash-drawer-bridge.ahk is running on Windows.', 'error');
+          showToast('Bridge Offline — Make sure CashDrawerBridge-Client.ahk (or FileServer.ahk on host) is running on Windows.', 'error');
         }
         return false;
       }
@@ -5808,7 +5808,7 @@
         }
         return true;
       }
-      showToast(`Cash Drawer TCP failed (${result.error}). Check cash-drawer-bridge.ahk or enable Blank Slip fallback in Settings.`, 'error', 6000);
+      showToast(`Cash Drawer TCP failed (${result.error}). Check CashDrawerBridge-Client.ahk / FileServer.ahk or enable Blank Slip fallback in Settings.`, 'error', 6000);
       return false;
     }
 
