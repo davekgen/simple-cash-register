@@ -449,6 +449,23 @@
   .r-left { text-align: left; }
   .r-line { border-top: 1px dashed #000; margin: 8px 0; }
   .r-row { display: flex; justify-content: space-between; margin: 4px 0; gap: 8px; }
+  .r-cust-grid {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: baseline;
+  }
+  .r-cust-label {
+    white-space: nowrap;
+    text-align: left;
+  }
+  .r-cust-val {
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    text-align: left;
+  }
   .r-bold { font-weight: bold; }
   .r-cust, .r-date { font-size: 11px; }
   .r-total { font-size: 14px; }
@@ -613,6 +630,24 @@
       flex: 0 0 auto !important;
       white-space: nowrap !important;
       text-align: right !important;
+    }
+    #print-area .r-cust-grid {
+      display: grid !important;
+      grid-template-columns: max-content minmax(0, 1fr) !important;
+      column-gap: 10px !important;
+      row-gap: 2px !important;
+      align-items: baseline !important;
+      width: 100% !important;
+    }
+    #print-area .r-cust-label {
+      white-space: nowrap !important;
+      text-align: left !important;
+    }
+    #print-area .r-cust-val {
+      min-width: 0 !important;
+      overflow-wrap: break-word !important;
+      word-break: break-word !important;
+      text-align: left !important;
     }
     #print-area .r-line {
       border-top: 1px dashed #000000 !important;
@@ -3773,6 +3808,23 @@
     showReceiptModal(sampleTx, false, false);
   }
 
+  function getReceiptCustomerRows(customer) {
+    if (!customer || !customer.hasData || !customer.printOnReceipt) return [];
+    const rows = [];
+    if (customer.name) rows.push({ label: 'Customer:', value: String(customer.name) });
+    if (customer.phone) rows.push({ label: 'Phone:', value: String(customer.phone) });
+    if (customer.email) rows.push({ label: 'Email:', value: String(customer.email) });
+    const cityState = [customer.city, customer.state].filter(Boolean).join(', ');
+    const cityStateZip = [cityState, customer.zip].filter(Boolean).join(' ').trim();
+    if (customer.address) {
+      rows.push({ label: 'Address:', value: String(customer.address) });
+      if (cityStateZip) rows.push({ label: '', value: cityStateZip });
+    } else if (cityStateZip) {
+      rows.push({ label: 'Address:', value: cityStateZip });
+    }
+    return rows;
+  }
+
   function buildReceiptHTML(tx) {
     const heroRaw = String(appData.receiptHero || '').trim();
     const heroHtml = heroRaw
@@ -3789,18 +3841,12 @@
     const bottomHtml = escapeHtml(appData.receiptBottom).replace(/\n/g, '<br>');
 
     let custHtml = '';
-    if (tx.customer && tx.customer.hasData && tx.customer.printOnReceipt) {
-      const lines = [];
-      if (tx.customer.name) lines.push(`<strong>Customer:</strong> ${escapeHtml(tx.customer.name)}`);
-      if (tx.customer.phone) lines.push(`Phone: ${escapeHtml(tx.customer.phone)}`);
-      if (tx.customer.email) lines.push(`Email: ${escapeHtml(tx.customer.email)}`);
-      if (tx.customer.address) lines.push(`Addr: ${escapeHtml(tx.customer.address)}`);
-      const cityState = [tx.customer.city, tx.customer.state].filter(Boolean).join(', ');
-      const cityStateZip = [cityState, tx.customer.zip].filter(Boolean).join(' ').trim();
-      if (cityStateZip) lines.push(escapeHtml(cityStateZip));
-      if (lines.length > 0) {
-        custHtml = `<div class="r-left r-cust r-sec-customer">${lines.join('<br>')}</div><div class="r-line"></div>`;
-      }
+    const custRows = getReceiptCustomerRows(tx.customer);
+    if (custRows.length > 0) {
+      const gridCells = custRows.map(r =>
+        `<div class="r-cust-label">${escapeHtml(r.label)}</div><div class="r-cust-val">${escapeHtml(r.value)}</div>`
+      ).join('');
+      custHtml = `<div class="r-left r-cust r-sec-customer r-cust-grid">${gridCells}</div><div class="r-line"></div>`;
     }
 
     const itemsHtml = `<div class="r-sec-items">${tx.items.map(i => {
@@ -4183,24 +4229,27 @@
     printCenteredBlock(tx.date || new Date().toLocaleString(), 'date');
     printDivider();
 
-    // 3. Customer Info
-    if (tx.customer && tx.customer.hasData && tx.customer.printOnReceipt) {
-      const custLines = [];
-      if (tx.customer.name) custLines.push(`Customer: ${tx.customer.name}`);
-      if (tx.customer.phone) custLines.push(`Phone: ${tx.customer.phone}`);
-      if (tx.customer.email) custLines.push(`Email: ${tx.customer.email}`);
-      if (tx.customer.address) custLines.push(`Addr: ${tx.customer.address}`);
-      const cityState = [tx.customer.city, tx.customer.state].filter(Boolean).join(', ');
-      const cityStateZip = [cityState, tx.customer.zip].filter(Boolean).join(' ').trim();
-      if (cityStateZip) custLines.push(cityStateZip);
-
-      if (custLines.length > 0) {
-        const custCols = applySectionStyle('customer', 0x00);
-        custLines.forEach(line => {
-          wrapEscPosWords(line, custCols).forEach(w => pushLine(w));
+    // 3. Customer Info (Two-Column Aligned)
+    const custRows = getReceiptCustomerRows(tx.customer);
+    if (custRows.length > 0) {
+      const custCols = applySectionStyle('customer', 0x00);
+      let maxLabelLen = 0;
+      custRows.forEach(r => {
+        if (r.label && r.label.length > maxLabelLen) maxLabelLen = r.label.length;
+      });
+      const labelColWidth = maxLabelLen > 0 ? Math.min(maxLabelLen + 2, Math.max(6, Math.floor(custCols * 0.45))) : 0;
+      const valColWidth = Math.max(8, custCols - labelColWidth);
+      custRows.forEach(r => {
+        const cleanLabel = sanitizeEscPosText(r.label || '');
+        const wrappedVals = wrapEscPosWords(r.value, valColWidth);
+        wrappedVals.forEach((line, idx) => {
+          const prefix = (idx === 0 && cleanLabel)
+            ? cleanLabel.padEnd(labelColWidth, ' ')
+            : ' '.repeat(labelColWidth);
+          pushLine(prefix + line);
         });
-        printDivider();
-      }
+      });
+      printDivider();
     }
 
     // 4. Line Items
@@ -4393,6 +4442,37 @@
         y += extraGapAfter;
       };
 
+      const drawCustomerTwoCol = (rows, secKey, extraGapAfter = 4) => {
+        const st = styleProps(secKey);
+        ctx.font = st.font;
+        let maxLabelW = 0;
+        rows.forEach(r => {
+          if (r.label) {
+            const w = ctx.measureText(r.label).width;
+            if (w > maxLabelW) maxLabelW = w;
+          }
+        });
+        const colGap = maxLabelW > 0 ? Math.max(14, Math.round(st.px * 0.55)) : 0;
+        const valX = padX + maxLabelW + colGap;
+        const maxValW = Math.max(80, widthDots - padX - valX);
+        rows.forEach(r => {
+          const wrappedVals = wrapCanvasLines(r.value, st.font, maxValW);
+          if (wrappedVals.length === 0) wrappedVals.push('');
+          wrappedVals.forEach((line, idx) => {
+            if (shouldDraw) {
+              if (idx === 0 && r.label) {
+                drawTextWithWeight(r.label, padX, y, st, 'left');
+              }
+              if (line) {
+                drawTextWithWeight(line, valX, y, st, 'left');
+              }
+            }
+            y += st.lineHeight;
+          });
+        });
+        y += extraGapAfter;
+      };
+
       const drawRow = (leftText, rightText, secKey, rowGap = 6) => {
         const st = styleProps(secKey);
         ctx.font = st.font;
@@ -4423,20 +4503,11 @@
       drawCenteredSection(tx.date || new Date().toLocaleString(), 'date', 2);
       drawDividerOp();
 
-      // 3. Customer Info
-      if (tx.customer && tx.customer.hasData && tx.customer.printOnReceipt) {
-        const custLines = [];
-        if (tx.customer.name) custLines.push(`Customer: ${tx.customer.name}`);
-        if (tx.customer.phone) custLines.push(`Phone: ${tx.customer.phone}`);
-        if (tx.customer.email) custLines.push(`Email: ${tx.customer.email}`);
-        if (tx.customer.address) custLines.push(`Addr: ${tx.customer.address}`);
-        const cityState = [tx.customer.city, tx.customer.state].filter(Boolean).join(', ');
-        const cityStateZip = [cityState, tx.customer.zip].filter(Boolean).join(' ').trim();
-        if (cityStateZip) custLines.push(cityStateZip);
-        if (custLines.length > 0) {
-          drawLeftSection(custLines, 'customer', 2);
-          drawDividerOp();
-        }
+      // 3. Customer Info (Two-Column Aligned)
+      const custRows = getReceiptCustomerRows(tx.customer);
+      if (custRows.length > 0) {
+        drawCustomerTwoCol(custRows, 'customer', 2);
+        drawDividerOp();
       }
 
       // 4. Line Items
