@@ -61,25 +61,43 @@
   header {
     background: var(--panel);
     border-bottom: 1px solid var(--border);
-    padding: 10px 20px;
+    padding: 10px 18px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
   }
-  .header-left { display: flex; align-items: center; gap: 14px; }
-  header h1 { margin: 0; font-size: 1.2rem; font-weight: 600; letter-spacing: 0.5px; }
+  .header-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header h1 { margin: 0 4px 0 0; font-size: 1.15rem; font-weight: 600; letter-spacing: 0.4px; }
 
-  /* CSV Status Pill */
+  /* Compact Status Pills & Top Row Action Button */
   .csv-pill {
-    font-size: 0.8rem; padding: 5px 10px; border-radius: 20px; cursor: pointer;
+    font-size: 0.72rem; padding: 3px 8px; border-radius: 14px; cursor: pointer;
     border: 1px solid var(--border); background: var(--bg); color: var(--muted);
-    display: inline-flex; align-items: center; gap: 6px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px; font-weight: 500;
+    white-space: nowrap;
   }
   .csv-pill.linked { border-color: var(--green); color: var(--green); }
   .csv-pill.needs-perm { border-color: var(--amber); color: var(--amber); }
   .csv-pill.error { border-color: var(--red); color: var(--red); }
+
+  .header-action-btn {
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    transition: 0.15s;
+  }
+  .header-action-btn:hover {
+    background: var(--accent);
+    color: #fff;
+  }
 
   /* Cash Drawer Settings & Toast */
   .drawer-mode-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px; }
@@ -667,13 +685,16 @@
   <div class="header-left">
     <h1 id="header-shop-name">Simple Cash Register</h1>
     <button id="csv-status-btn" class="csv-pill" onclick="handleCsvPillClick()" title="Link or unlock auto-save CSV file(s) on disk">
-      ● Auto-CSV: Not Linked
+      ● CSV: Unlinked
     </button>
     <button id="customers-csv-status-btn" class="csv-pill" onclick="handleCustomersCsvPillClick()" title="Link or unlock Customer List CSV file on disk">
-      ● Customers CSV: Not Linked
+      ● Cust: Unlinked
     </button>
     <button id="drawer-status-pill" class="csv-pill" onclick="goToDrawerSettings()" title="Cash Drawer Status — Click to configure Cash Drawer Settings">
-      ● Drawer: Network TCP
+      ● Drawer: TCP
+    </button>
+    <button id="print-contact-slip-btn" class="header-action-btn" onclick="printContactInfoSlip()" title="Print Contact Info Slip (Hero Header, Top Header &amp; Bottom Footer)">
+      Print Contact Slip
     </button>
   </div>
   <div class="nav-tabs">
@@ -1991,7 +2012,7 @@
 
       if (!lanUrl) {
         pill.className = 'csv-pill needs-perm';
-        pill.innerText = '● LAN CSV: Set Server URL';
+        pill.innerText = '● LAN: No URL';
         pill.title = 'Shared LAN mode active — Click to enter Server URL in Settings';
         statusMsg = 'Shared LAN Mode — Enter Server URL in Settings';
         statusColor = 'var(--amber)';
@@ -1999,7 +2020,7 @@
         badgeText = 'URL Required';
       } else if (lanCsvStatusState === 'connected') {
         pill.className = 'csv-pill linked';
-        pill.innerText = '● LAN CSV: Connected';
+        pill.innerText = '● LAN: Ready';
         pill.title = `Connected to Shared LAN CSV Server (${lanUrl}) — Click to Sync Now`;
         statusMsg = `LAN CSV Connected (${lanUrl})`;
         statusColor = 'var(--green)';
@@ -2007,7 +2028,7 @@
         badgeText = 'Connected';
       } else if (lanCsvStatusState === 'locked') {
         pill.className = 'csv-pill error';
-        pill.innerText = '● LAN CSV: File Locked';
+        pill.innerText = '● LAN: Locked';
         pill.title = `Host CSV file locked (${lanUrl}) — Close Excel/Calc on host PC`;
         statusMsg = `LAN CSV Locked (${lanUrl}) — Close CSV on host PC`;
         statusColor = 'var(--red)';
@@ -2015,7 +2036,7 @@
         badgeText = 'File Locked on Host';
       } else if (lanCsvStatusState === 'offline') {
         pill.className = 'csv-pill error';
-        pill.innerText = '● LAN CSV: Unreachable';
+        pill.innerText = '● LAN: Offline';
         pill.title = `Cannot reach ${lanUrl} — Click to retry sync`;
         statusMsg = `LAN Server Unreachable (${lanUrl})`;
         statusColor = 'var(--red)';
@@ -2023,7 +2044,7 @@
         badgeText = 'Unreachable';
       } else {
         pill.className = 'csv-pill needs-perm';
-        pill.innerText = '● LAN CSV: Connecting...';
+        pill.innerText = '● LAN: Syncing';
         pill.title = `Shared LAN CSV Server (${lanUrl}) — Click to Sync Now`;
         statusMsg = `LAN CSV (${lanUrl}) — Connecting...`;
         statusColor = 'var(--amber)';
@@ -2057,34 +2078,42 @@
 
       if (csvDirectoryHandle && csvDirectoryPermissionGranted && csvFileHandle && customersCsvFileHandle) {
         pill.className = 'csv-pill linked';
-        pill.innerText = `● Auto-CSV: Folder (${csvFileHandle.name} & ${customersCsvFileHandle.name})`;
+        pill.innerText = '● CSV: Linked';
+        pill.title = `Auto-CSV Folder linked (${csvFileHandle.name} & ${customersCsvFileHandle.name})`;
         custPill.style.display = 'none';
       } else if (csvDirectoryHandle && !csvDirectoryPermissionGranted) {
         pill.className = 'csv-pill needs-perm';
-        pill.innerText = `● Auto-CSV: Click to Unlock Folder (${csvDirectoryHandle.name})`;
+        pill.innerText = '● CSV: Unlock';
+        pill.title = `Click to unlock Auto-CSV folder (${csvDirectoryHandle.name})`;
         custPill.style.display = 'none';
       } else {
         custPill.style.display = 'inline-flex';
         if (csvFileHandle && csvPermissionGranted) {
           pill.className = 'csv-pill linked';
-          pill.innerText = `● History CSV: ${csvFileHandle.name}`;
+          pill.innerText = '● History: Linked';
+          pill.title = `History CSV linked: ${csvFileHandle.name}`;
         } else if (csvFileHandle && !csvPermissionGranted) {
           pill.className = 'csv-pill needs-perm';
-          pill.innerText = `● History CSV: Click to Unlock (${csvFileHandle.name})`;
+          pill.innerText = '● History: Unlock';
+          pill.title = `Click to unlock History CSV (${csvFileHandle.name})`;
         } else {
           pill.className = 'csv-pill';
-          pill.innerText = '● History CSV: Not Linked';
+          pill.innerText = '● History: Unlinked';
+          pill.title = 'Link or unlock History CSV file on disk';
         }
 
         if (customersCsvFileHandle && customersCsvPermissionGranted) {
           custPill.className = 'csv-pill linked';
-          custPill.innerText = `● Customers CSV: ${customersCsvFileHandle.name}`;
+          custPill.innerText = '● Cust: Linked';
+          custPill.title = `Customers CSV linked: ${customersCsvFileHandle.name}`;
         } else if (customersCsvFileHandle && !customersCsvPermissionGranted) {
           custPill.className = 'csv-pill needs-perm';
-          custPill.innerText = `● Customers CSV: Click to Unlock (${customersCsvFileHandle.name})`;
+          custPill.innerText = '● Cust: Unlock';
+          custPill.title = `Click to unlock Customers CSV (${customersCsvFileHandle.name})`;
         } else {
           custPill.className = 'csv-pill';
-          custPill.innerText = '● Customers CSV: Not Linked';
+          custPill.innerText = '● Cust: Unlinked';
+          custPill.title = 'Link or unlock Customer List CSV file on disk';
         }
       }
 
@@ -4221,74 +4250,81 @@
     // 1. Hero Header + Top Header (no divider between them)
     const heroRaw = String(appData.receiptHero || '').trim();
     const topRaw = String(appData.receiptTop || '').trim();
+    const bottomRaw = String(appData.receiptBottom || '').trim();
     if (heroRaw) printCenteredBlock(heroRaw, 'hero');
     if (topRaw) printCenteredBlock(topRaw, 'topHeader');
-    if (heroRaw || topRaw) printDivider();
 
-    // 2. Date
-    printCenteredBlock(tx.date || new Date().toLocaleString(), 'date');
-    printDivider();
+    if (tx && tx.isContactSlip) {
+      if ((heroRaw || topRaw) && bottomRaw) printDivider();
+      if (bottomRaw) printCenteredBlock(bottomRaw, 'footer');
+    } else {
+      if (heroRaw || topRaw) printDivider();
 
-    // 3. Customer Info (Two-Column Aligned)
-    const custRows = getReceiptCustomerRows(tx.customer);
-    if (custRows.length > 0) {
-      const custCols = applySectionStyle('customer', 0x00);
-      let maxLabelLen = 0;
-      custRows.forEach(r => {
-        if (r.label && r.label.length > maxLabelLen) maxLabelLen = r.label.length;
-      });
-      const labelColWidth = maxLabelLen > 0 ? Math.min(maxLabelLen + 2, Math.max(6, Math.floor(custCols * 0.45))) : 0;
-      const valColWidth = Math.max(8, custCols - labelColWidth);
-      custRows.forEach(r => {
-        const cleanLabel = sanitizeEscPosText(r.label || '');
-        const wrappedVals = wrapEscPosWords(r.value, valColWidth);
-        wrappedVals.forEach((line, idx) => {
-          const prefix = (idx === 0 && cleanLabel)
-            ? cleanLabel.padEnd(labelColWidth, ' ')
-            : ' '.repeat(labelColWidth);
-          pushLine(prefix + line);
+      // 2. Date
+      printCenteredBlock(tx.date || new Date().toLocaleString(), 'date');
+      printDivider();
+
+      // 3. Customer Info (Two-Column Aligned)
+      const custRows = getReceiptCustomerRows(tx.customer);
+      if (custRows.length > 0) {
+        const custCols = applySectionStyle('customer', 0x00);
+        let maxLabelLen = 0;
+        custRows.forEach(r => {
+          if (r.label && r.label.length > maxLabelLen) maxLabelLen = r.label.length;
         });
+        const labelColWidth = maxLabelLen > 0 ? Math.min(maxLabelLen + 2, Math.max(6, Math.floor(custCols * 0.45))) : 0;
+        const valColWidth = Math.max(8, custCols - labelColWidth);
+        custRows.forEach(r => {
+          const cleanLabel = sanitizeEscPosText(r.label || '');
+          const wrappedVals = wrapEscPosWords(r.value, valColWidth);
+          wrappedVals.forEach((line, idx) => {
+            const prefix = (idx === 0 && cleanLabel)
+              ? cleanLabel.padEnd(labelColWidth, ' ')
+              : ' '.repeat(labelColWidth);
+            pushLine(prefix + line);
+          });
+        });
+        printDivider();
+      }
+
+      // 4. Line Items
+      const itemCols = applySectionStyle('items', 0x00);
+      (tx.items || []).forEach(i => {
+        const qtyPrefix = (i.qty && i.qty > 1) ? `${i.qty}x ` : '';
+        const lineTotal = (Number(i.price || 0) * (i.qty || 1)).toFixed(2);
+        printTwoCol(`${qtyPrefix}${i.name || ''}`, `$${lineTotal}`, itemCols);
       });
       printDivider();
-    }
 
-    // 4. Line Items
-    const itemCols = applySectionStyle('items', 0x00);
-    (tx.items || []).forEach(i => {
-      const qtyPrefix = (i.qty && i.qty > 1) ? `${i.qty}x ` : '';
-      const lineTotal = (Number(i.price || 0) * (i.qty || 1)).toFixed(2);
-      printTwoCol(`${qtyPrefix}${i.name || ''}`, `$${lineTotal}`, itemCols);
-    });
-    printDivider();
-
-    // 5. Subtotal / Discount / Tax
-    const subCols = applySectionStyle('subtotalTax', 0x00);
-    printTwoCol('Subtotal', `$${Number(tx.subtotal || 0).toFixed(2)}`, subCols);
-    if (tx.discountAmount && Number(tx.discountAmount) > 0) {
-      printTwoCol(tx.discountLabel || 'Discount', `-$${Number(tx.discountAmount).toFixed(2)}`, subCols);
-    }
-    printTwoCol(`Tax (${appData.taxRate}%)`, `$${Number(tx.tax || 0).toFixed(2)}`, subCols);
-
-    // 6. Total
-    const totalCols = applySectionStyle('total', 0x00);
-    printTwoCol('TOTAL', `$${Number(tx.total || 0).toFixed(2)}`, totalCols);
-
-    // 7. Tender
-    const tenderType = tx.tenderType || 'Cash';
-    if (tx.tendered !== null && tx.tendered !== undefined) {
-      const tenderCols = applySectionStyle('tender', 0x00);
-      printTwoCol('Tender Type', tenderType, tenderCols);
-      if (tenderType === 'Check' && tx.checkNumber) {
-        printTwoCol('Check #', tx.checkNumber, tenderCols);
+      // 5. Subtotal / Discount / Tax
+      const subCols = applySectionStyle('subtotalTax', 0x00);
+      printTwoCol('Subtotal', `$${Number(tx.subtotal || 0).toFixed(2)}`, subCols);
+      if (tx.discountAmount && Number(tx.discountAmount) > 0) {
+        printTwoCol(tx.discountLabel || 'Discount', `-$${Number(tx.discountAmount).toFixed(2)}`, subCols);
       }
-      printTwoCol('Amount Tendered', `$${Number(tx.tendered || 0).toFixed(2)}`, tenderCols);
-      printTwoCol('Change Due', `$${Number(tx.change || 0).toFixed(2)}`, tenderCols);
-    }
-    printDivider();
+      printTwoCol(`Tax (${appData.taxRate}%)`, `$${Number(tx.tax || 0).toFixed(2)}`, subCols);
 
-    // 8. Bottom Footer
-    if (String(appData.receiptBottom || '').trim()) {
-      printCenteredBlock(appData.receiptBottom, 'footer');
+      // 6. Total
+      const totalCols = applySectionStyle('total', 0x00);
+      printTwoCol('TOTAL', `$${Number(tx.total || 0).toFixed(2)}`, totalCols);
+
+      // 7. Tender
+      const tenderType = tx.tenderType || 'Cash';
+      if (tx.tendered !== null && tx.tendered !== undefined) {
+        const tenderCols = applySectionStyle('tender', 0x00);
+        printTwoCol('Tender Type', tenderType, tenderCols);
+        if (tenderType === 'Check' && tx.checkNumber) {
+          printTwoCol('Check #', tx.checkNumber, tenderCols);
+        }
+        printTwoCol('Amount Tendered', `$${Number(tx.tendered || 0).toFixed(2)}`, tenderCols);
+        printTwoCol('Change Due', `$${Number(tx.change || 0).toFixed(2)}`, tenderCols);
+      }
+      printDivider();
+
+      // 8. Bottom Footer
+      if (bottomRaw) {
+        printCenteredBlock(appData.receiptBottom, 'footer');
+      }
     }
 
     // Reset formatting, feed lines, and cut
@@ -4495,8 +4531,16 @@
       // 1. Hero Header + Top Header (no divider between them)
       const heroRaw = String(appData.receiptHero || '').trim();
       const topRaw = String(appData.receiptTop || '').trim();
+      const bottomRaw = String(appData.receiptBottom || '').trim();
       if (heroRaw) drawCenteredSection(heroRaw, 'hero', 2);
       if (topRaw) drawCenteredSection(topRaw, 'topHeader', 4);
+
+      if (tx && tx.isContactSlip) {
+        if ((heroRaw || topRaw) && bottomRaw) drawDividerOp();
+        if (bottomRaw) drawCenteredSection(appData.receiptBottom, 'footer', 4);
+        return y + 10;
+      }
+
       if (heroRaw || topRaw) drawDividerOp();
 
       // 2. Date
@@ -4542,7 +4586,7 @@
       drawDividerOp();
 
       // 8. Footer
-      if (String(appData.receiptBottom || '').trim()) {
+      if (bottomRaw) {
         drawCenteredSection(appData.receiptBottom, 'footer', 4);
       }
 
@@ -4692,6 +4736,52 @@
 
     showToast(`ESC/POS receipt print failed: ${result.error}`, 'error', 7000);
     return false;
+  }
+
+  function buildContactSlipHTML() {
+    const heroRaw = String(appData.receiptHero || '').trim();
+    const topRaw = String(appData.receiptTop || '').trim();
+    const bottomRaw = String(appData.receiptBottom || '').trim();
+    const heroHtml = heroRaw
+      ? `<div class="r-center r-sec-hero">${escapeHtml(heroRaw).replace(/\n/g, '<br>')}</div>`
+      : '';
+    const topHtml = topRaw
+      ? `<div class="r-center r-sec-top">${escapeHtml(appData.receiptTop).replace(/\n/g, '<br>')}</div>`
+      : '';
+    const headerHtml = `${heroHtml}${topHtml}`;
+    const footerHtml = bottomRaw
+      ? `<div class="r-center r-sec-footer">${escapeHtml(appData.receiptBottom).replace(/\n/g, '<br>')}</div>`
+      : '';
+    const dividerHtml = (headerHtml && footerHtml) ? `<div class="r-line"></div>` : '';
+    return `${headerHtml}${dividerHtml}${footerHtml}`;
+  }
+
+  async function printContactInfoSlip() {
+    const heroRaw = String(appData.receiptHero || '').trim();
+    const topRaw = String(appData.receiptTop || '').trim();
+    const bottomRaw = String(appData.receiptBottom || '').trim();
+    if (!heroRaw && !topRaw && !bottomRaw) {
+      showToast('Add a Hero Header, Top Header, or Bottom Footer in Settings → Receipt Customization first.', 'warn');
+      return;
+    }
+
+    const printEl = document.getElementById('print-area');
+    if (printEl) {
+      applyReceiptSectionStyles(printEl);
+      printEl.innerHTML = buildContactSlipHTML();
+    }
+
+    const rp = getReceiptPrintSettings();
+    if (rp.mode === 'escpos') {
+      await printReceiptEscPos({ isContactSlip: true }, { announceSuccess: true });
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+      });
+    });
   }
 
   async function printReceipt(tx, { announceEscPosSuccess = false } = {}) {
@@ -5578,51 +5668,61 @@
     }
 
     let modeSummaryText = '';
+    let compactPillText = '';
     let summaryTone = 'online';
 
     if (cd.mode === 'tcp') {
       const target = `${cd.printerIp}:${cd.tcpPort}`;
       if (bridgeStatusState === 'online') {
         modeSummaryText = `Network TCP (${target}) · Bridge Ready`;
+        compactPillText = 'Drawer: TCP';
         summaryTone = 'online';
         if (headerPill) headerPill.className = 'csv-pill linked';
       } else if (bridgeStatusState === 'offline') {
         modeSummaryText = `Network TCP (${target}) · Bridge Offline`;
+        compactPillText = 'Drawer: Offline';
         summaryTone = 'offline';
         if (headerPill) headerPill.className = 'csv-pill error';
       } else {
         modeSummaryText = `Network TCP (${target}) · Not Checked`;
+        compactPillText = 'Drawer: TCP?';
         summaryTone = 'warn';
         if (headerPill) headerPill.className = 'csv-pill needs-perm';
       }
     } else if (cd.mode === 'serial') {
       if (serialConnected) {
         modeSummaryText = 'COM Port Connected';
+        compactPillText = 'Drawer: COM';
         summaryTone = 'online';
         if (headerPill) headerPill.className = 'csv-pill linked';
       } else {
         modeSummaryText = 'COM Port Disconnected';
+        compactPillText = 'Drawer: No COM';
         summaryTone = 'offline';
         if (headerPill) headerPill.className = 'csv-pill error';
       }
     } else if (cd.mode === 'serial-fallback') {
       if (serialConnected) {
         modeSummaryText = 'COM Port Connected';
+        compactPillText = 'Drawer: COM';
         summaryTone = 'online';
         if (headerPill) headerPill.className = 'csv-pill linked';
       } else {
         modeSummaryText = 'COM Disconnected (Blank Slip Fallback)';
+        compactPillText = 'Drawer: Slip';
         summaryTone = 'warn';
         if (headerPill) headerPill.className = 'csv-pill needs-perm';
       }
     } else {
       modeSummaryText = 'Blank Slip Mode';
+      compactPillText = 'Drawer: Slip';
       summaryTone = 'online';
       if (headerPill) headerPill.className = 'csv-pill linked';
     }
 
     if (headerPill) {
-      headerPill.innerText = `● Drawer: ${modeSummaryText}`;
+      headerPill.innerText = `● ${compactPillText}`;
+      headerPill.title = `Cash Drawer: ${modeSummaryText} — Click to configure`;
     }
 
     if (settingsSummary) {
