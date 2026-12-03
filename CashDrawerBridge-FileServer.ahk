@@ -53,11 +53,11 @@ CheckConnections() {
     if (clientSock = -1 || clientSock = 0xFFFFFFFFFFFFFFFF)
         return
 
-    ; Switch client socket to blocking with a 2-second timeout
+    ; Switch client socket to blocking with a 5-second timeout
     blk := Buffer(4, 0)
     DllCall("ws2_32\ioctlsocket", "Ptr", clientSock, "UInt", 0x8004667E, "Ptr", blk)
     timeout := Buffer(4, 0)
-    NumPut("UInt", 2000, timeout, 0)
+    NumPut("UInt", 5000, timeout, 0)
     DllCall("ws2_32\setsockopt", "Ptr", clientSock, "Int", 0xFFFF, "Int", 0x1006, "Ptr", timeout, "Int", 4)
 
     reqText := ReadFullHttpRequest(clientSock)
@@ -67,15 +67,15 @@ CheckConnections() {
     DllCall("ws2_32\closesocket", "Ptr", clientSock)
 }
 
-; Reads headers and loops until full Content-Length body arrives (prevents truncation on large CSVs)
+; Reads headers and loops until full Content-Length body arrives (prevents truncation on large CSVs / print payloads)
 ReadFullHttpRequest(sock) {
     raw := ""
-    buf := Buffer(8192, 0)
+    buf := Buffer(32768, 0)
     headerEnd := 0
     contentLen := 0
 
     loop {
-        bytes := DllCall("ws2_32\recv", "Ptr", sock, "Ptr", buf, "Int", 8191, "Int", 0)
+        bytes := DllCall("ws2_32\recv", "Ptr", sock, "Ptr", buf, "Int", 32767, "Int", 0)
         if (bytes <= 0)
             break
         raw .= StrGet(buf, bytes, "UTF-8")
@@ -208,6 +208,31 @@ HandleHttpRequest(sock, reqText) {
         return
     }
 
+    ; --- RAW ESC/POS PRINT ---
+    if (path = "/print" && method = "POST") {
+        ip := "192.168.2.140", port := 9100, dataBase64 := ""
+        if RegExMatch(body, '"ip"\s*:\s*"([^"]+)"', &m)
+            ip := m[1]
+        if RegExMatch(body, '"port"\s*:\s*(\d+)', &m)
+            port := Integer(m[1])
+        if RegExMatch(body, '"dataBase64"\s*:\s*"([A-Za-z0-9+/=]+)"', &m)
+            dataBase64 := m[1]
+
+        if (dataBase64 = "") {
+            SendHttpResponse(sock, "400 Bad Request", cors . "Content-Type: application/json`r`n", '{"ok":false,"error":"Missing dataBase64"}')
+            return
+        }
+
+        try {
+            SendTcpBase64(ip, port, dataBase64)
+            SendHttpResponse(sock, "200 OK", cors . "Content-Type: application/json`r`n", '{"ok":true}')
+        } catch as err {
+            errJson := '{"ok":false,"error":"' StrReplace(err.Message, '"', '\"') '"}'
+            SendHttpResponse(sock, "500 Internal Server Error", cors . "Content-Type: application/json`r`n", errJson)
+        }
+        return
+    }
+
     SendHttpResponse(sock, "404 Not Found", cors, "")
 }
 
@@ -223,13 +248,13 @@ SendHttpResponse(sock, status, headers, body) {
     DllCall("ws2_32\send", "Ptr", sock, "Ptr", outBuf, "Int", len, "Int", 0)
 }
 
-KickDrawer(ip, port, pin, t1, t2) {
+SendTcpRaw(ip, port, dataBuf, dataLen) {
     s := DllCall("ws2_32\socket", "Int", 2, "Int", 1, "Int", 6, "Ptr")
     if (s = -1 || s = 0xFFFFFFFFFFFFFFFF)
         throw Error("Failed to create socket")
 
     timeout := Buffer(4, 0)
-    NumPut("UInt", 3000, timeout, 0)
+    NumPut("UInt", 5000, timeout, 0)
     DllCall("ws2_32\setsockopt", "Ptr", s, "Int", 0xFFFF, "Int", 0x1005, "Ptr", timeout, "Int", 4)
 
     addr := Buffer(16, 0)
@@ -242,10 +267,34 @@ KickDrawer(ip, port, pin, t1, t2) {
         throw Error("Could not connect to " ip ":" port)
     }
 
+    sentTotal := 0
+    while (sentTotal < dataLen) {
+        chunk := DllCall("ws2_32\send", "Ptr", s, "Ptr", dataBuf.Ptr + sentTotal, "Int", dataLen - sentTotal, "Int", 0)
+        if (chunk <= 0) {
+            DllCall("ws2_32\closesocket", "Ptr", s)
+            throw Error("TCP send failed to " ip ":" port)
+        }
+        sentTotal += chunk
+    }
+    DllCall("ws2_32\closesocket", "Ptr", s)
+}
+
+SendTcpBase64(ip, port, b64) {
+    outLen := 0
+    if !DllCall("crypt32\CryptStringToBinaryW", "WStr", b64, "UInt", 0, "UInt", 1, "Ptr", 0, "UInt*", &outLen, "Ptr", 0, "Ptr", 0)
+        throw Error("Invalid Base64 print payload")
+    if (outLen <= 0)
+        throw Error("Empty print payload")
+    outBuf := Buffer(outLen, 0)
+    if !DllCall("crypt32\CryptStringToBinaryW", "WStr", b64, "UInt", 0, "UInt", 1, "Ptr", outBuf, "UInt*", &outLen, "Ptr", 0, "Ptr", 0)
+        throw Error("Failed to decode Base64 print payload")
+    SendTcpRaw(ip, port, outBuf, outLen)
+}
+
+KickDrawer(ip, port, pin, t1, t2) {
     cmd := Buffer(5, 0)
     NumPut("UChar", 0x1B, "UChar", 0x70, "UChar", pin, "UChar", t1, "UChar", t2, cmd, 0)
-    DllCall("ws2_32\send", "Ptr", s, "Ptr", cmd, "Int", 5, "Int", 0)
-    DllCall("ws2_32\closesocket", "Ptr", s)
+    SendTcpRaw(ip, port, cmd, 5)
 }
 
 EnsureHistoryHeader() {

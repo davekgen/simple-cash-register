@@ -842,9 +842,102 @@
 
       <div class="drawer-subsection" style="margin-top:14px; margin-bottom:14px;">
         <h3>
+          <span>Receipt Printing Method</span>
+          <span id="rp-escpos-status-badge" class="status-badge">Windows Print System</span>
+        </h3>
+        <div class="drawer-mode-list" id="rp-mode-group" style="margin-bottom:10px;">
+          <label class="drawer-mode-option" data-rp-mode="windows">
+            <input type="radio" name="rp-mode" value="windows" onchange="onReceiptPrintModeChange(this.value)">
+            <span>
+              <span class="drawer-mode-title">Windows Print System (Browser / Driver Print Dialog)</span>
+              <span class="drawer-mode-sub">Prints formatted HTML receipts through window.print() and your installed Windows printer driver.</span>
+            </span>
+          </label>
+          <label class="drawer-mode-option" data-rp-mode="escpos">
+            <input type="radio" name="rp-mode" value="escpos" onchange="onReceiptPrintModeChange(this.value)">
+            <span>
+              <span class="drawer-mode-title">Direct ESC/POS Commands (Raw Printer Bytes)</span>
+              <span class="drawer-mode-sub">Sends raw ESC/POS directly to the thermal printer via Network TCP (AHK Bridge) or Web Serial COM Port with no print dialog.</span>
+            </span>
+          </label>
+        </div>
+
+        <div id="escpos-print-settings-box" style="display:none; padding-top:8px; border-top:1px solid var(--border);">
+          <div class="drawer-grid-2">
+            <div class="drawer-field">
+              <label for="rp-transport">Printer Connection</label>
+              <select id="rp-transport" onchange="saveReceiptPrintSettingsFromUI()">
+                <option value="tcp">Network TCP / AutoHotkey Bridge (Port 9100)</option>
+                <option value="serial">Web Serial COM Port</option>
+              </select>
+            </div>
+            <div class="drawer-field">
+              <label for="rp-escpos-format">ESC/POS Render Format</label>
+              <select id="rp-escpos-format" onchange="saveReceiptPrintSettingsFromUI()">
+                <option value="raster">Exact Layout &amp; Fonts (203 DPI Raster — Best for TCP)</option>
+                <option value="text">Native Printer Fonts (Fast ESC/POS Text)</option>
+              </select>
+            </div>
+            <div class="drawer-field">
+              <label for="rp-paper-width">Thermal Paper Width</label>
+              <select id="rp-paper-width" onchange="saveReceiptPrintSettingsFromUI()">
+                <option value="80">80mm (72mm print width / 576 dots)</option>
+                <option value="58">58mm (48mm print width / 384 dots)</option>
+              </select>
+            </div>
+            <div class="drawer-field">
+              <label for="rp-feed-lines">Feed Lines Before Cut</label>
+              <input type="number" id="rp-feed-lines" min="0" max="10" step="1" value="4" oninput="saveReceiptPrintSettingsFromUI()">
+            </div>
+          </div>
+
+          <div style="display:flex; gap:18px; flex-wrap:wrap; margin-bottom:10px;">
+            <label class="cust-check" style="font-size:0.86rem; color:var(--text);">
+              <input type="checkbox" id="rp-autocut" onchange="saveReceiptPrintSettingsFromUI()">
+              Auto-cut paper after printing (GS V)
+            </label>
+            <label class="cust-check" style="font-size:0.86rem; color:var(--text);">
+              <input type="checkbox" id="rp-use-drawer-printer" onchange="saveReceiptPrintSettingsFromUI()">
+              Use Cash Drawer Printer IP / Bridge / COM Port settings
+            </label>
+          </div>
+
+          <div id="rp-custom-tcp-box" class="drawer-grid-2" style="display:none; margin-bottom:8px;">
+            <div class="drawer-field">
+              <label for="rp-printer-ip">Receipt Printer IP Address</label>
+              <input type="text" id="rp-printer-ip" placeholder="192.168.2.140" oninput="saveReceiptPrintSettingsFromUI()">
+            </div>
+            <div class="drawer-field">
+              <label for="rp-tcp-port">TCP Port</label>
+              <input type="number" id="rp-tcp-port" placeholder="9100" min="1" max="65535" oninput="saveReceiptPrintSettingsFromUI()">
+            </div>
+            <div class="drawer-field" style="grid-column: span 2;">
+              <label for="rp-bridge-url">Local AutoHotkey Bridge URL</label>
+              <input type="text" id="rp-bridge-url" placeholder="http://127.0.0.1:9191/kick" oninput="saveReceiptPrintSettingsFromUI()">
+            </div>
+          </div>
+
+          <div id="rp-serial-box" style="display:none; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn-primary" style="padding:7px 12px; font-size:0.84rem;" onclick="connectSerialPort({ auto: false })">Select / Connect COM Port</button>
+              <button type="button" class="btn-primary" style="padding:7px 12px; font-size:0.84rem; background:#4b5563;" onclick="goToDrawerSettings()">Open COM Port Settings</button>
+              <span id="rp-serial-status-text" style="font-size:0.84rem; color:var(--muted);">COM Port: Disconnected</span>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:6px;">
+            <span style="font-size:0.8rem; color:var(--muted);">Note: TCP Direct ESC/POS requires the updated CashDrawerBridge-FileServer.ahk (/print).</span>
+            <button type="button" class="btn-primary" style="background:#4b5563;" onclick="testEscPosReceiptPrint()">Test ESC/POS Receipt Print</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-subsection" style="margin-top:14px; margin-bottom:14px;">
+        <h3>
           <span>Section Font Sizes &amp; Darkness</span>
           <button type="button" class="page-btn" onclick="resetReceiptStyles()">Reset Defaults</button>
         </h3>
+        <div style="font-size:0.8rem; color:var(--muted); margin-bottom:6px;">Applies to on-screen previews, Windows Print System receipts, and Direct ESC/POS receipts.</div>
         <div id="receipt-style-controls"></div>
       </div>
 
@@ -1240,7 +1333,7 @@
     </div>
     <div id="onscreen-receipt-container" class="receipt-paper"></div>
     <div class="modal-actions" style="justify-content:space-between;">
-      <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+      <button class="btn btn-primary" id="receipt-modal-print-btn" onclick="printCurrentModalReceipt()">Print Receipt</button>
       <button class="btn btn-checkout" style="padding:10px 22px;" onclick="closeModal('receipt-viewer-modal')">Done / Close</button>
     </div>
   </div>
@@ -1327,6 +1420,38 @@
     return out;
   }
 
+  const defaultReceiptPrintSettings = {
+    mode: "windows",
+    transport: "tcp",
+    escposFormat: "raster",
+    paperWidth: 80,
+    autoCut: true,
+    feedLines: 4,
+    useCashDrawerPrinter: true,
+    printerIp: "192.168.2.140",
+    tcpPort: 9100,
+    bridgeUrl: "http://127.0.0.1:9191/kick"
+  };
+
+  function normalizeReceiptPrintSettings(raw) {
+    const src = Object.assign({}, defaultReceiptPrintSettings, raw || {});
+    let feedLines = parseInt(src.feedLines, 10);
+    if (isNaN(feedLines) || feedLines < 0) feedLines = 0;
+    if (feedLines > 10) feedLines = 10;
+    return {
+      mode: src.mode === 'escpos' ? 'escpos' : 'windows',
+      transport: src.transport === 'serial' ? 'serial' : 'tcp',
+      escposFormat: src.escposFormat === 'text' ? 'text' : 'raster',
+      paperWidth: Number(src.paperWidth) === 58 ? 58 : 80,
+      autoCut: src.autoCut !== false,
+      feedLines,
+      useCashDrawerPrinter: src.useCashDrawerPrinter !== false,
+      printerIp: String(src.printerIp || '').trim() || '192.168.2.140',
+      tcpPort: parseInt(src.tcpPort, 10) || 9100,
+      bridgeUrl: String(src.bridgeUrl || '').trim() || 'http://127.0.0.1:9191/kick'
+    };
+  }
+
   function normalizeLanServerUrl(url) {
     let raw = String(url || '').trim();
     if (!raw) return '';
@@ -1350,6 +1475,7 @@
     receiptTop: "LANTEAN SYSTEMS\nComputer Repair & IT Services\nThank you for stopping by!",
     receiptBottom: "All sales final on software.\nThank you for your business!",
     receiptStyles: normalizeReceiptStyles({}),
+    receiptPrint: Object.assign({}, defaultReceiptPrintSettings),
     items: [
       { id: 1, name: "OS Installation", type: "fixed", price: 125.00 },
       { id: 2, name: "PC Cleanup", type: "fixed", price: 125.00 },
@@ -1376,10 +1502,12 @@
   }
   appData.receiptHero = String(appData.receiptHero || '');
   appData.receiptStyles = normalizeReceiptStyles(appData.receiptStyles);
+  appData.receiptPrint = normalizeReceiptPrintSettings(appData.receiptPrint);
   if (!Array.isArray(appData.customers)) appData.customers = [];
   if (!Array.isArray(appData.history)) appData.history = [];
   if (!Array.isArray(appData.pendingLanCustomerUpserts)) appData.pendingLanCustomerUpserts = [];
   if (!Array.isArray(appData.items)) appData.items = defaultData.items.slice();
+  let lastModalReceiptTx = null;
 
   let ticket = [];
   let activeDiscount = null; // { label, type: 'pct'|'fixed', value: number }
@@ -2804,6 +2932,7 @@
     if (syncCheckEl) syncCheckEl.checked = !!appData.syncReceiptSettingsLan;
 
     renderReceiptStyleControls();
+    populateReceiptPrintUI();
     applyReceiptSectionStyles(document.getElementById('onscreen-receipt-container'));
     applyReceiptSectionStyles(document.getElementById('print-area'));
     updateReceiptLanSyncUI();
@@ -3508,7 +3637,8 @@
       (tx.tenderType === 'Card' && cd.autoKickOnCard);
 
     if (shouldAutoKick) {
-      await openCashDrawer({ manual: false, skipBlankIfReceiptPrinting: shouldPrint });
+      const rp = getReceiptPrintSettings();
+      await openCashDrawer({ manual: false, skipBlankIfReceiptPrinting: shouldPrint && rp.mode === 'windows' });
     }
   }
 
@@ -3720,7 +3850,835 @@
     `;
   }
 
+  function getReceiptPrintSettings() {
+    appData.receiptPrint = normalizeReceiptPrintSettings(appData.receiptPrint);
+    return appData.receiptPrint;
+  }
+
+  function getEffectiveReceiptPrinterTarget(rp) {
+    const settings = rp || getReceiptPrintSettings();
+    const cd = getDrawerSettings();
+    if (settings.useCashDrawerPrinter !== false) {
+      return {
+        printerIp: cd.printerIp || '192.168.2.140',
+        tcpPort: Number(cd.tcpPort) || 9100,
+        bridgeUrl: cd.bridgeUrl || 'http://127.0.0.1:9191/kick'
+      };
+    }
+    return {
+      printerIp: settings.printerIp || '192.168.2.140',
+      tcpPort: Number(settings.tcpPort) || 9100,
+      bridgeUrl: settings.bridgeUrl || 'http://127.0.0.1:9191/kick'
+    };
+  }
+
+  function updateReceiptPrintStatusBadge() {
+    const rp = getReceiptPrintSettings();
+    const badge = document.getElementById('rp-escpos-status-badge');
+    const serialTextEl = document.getElementById('rp-serial-status-text');
+    const serialConnected = isSerialConnected();
+
+    if (serialTextEl) {
+      serialTextEl.innerText = serialConnected ? 'COM Port: Connected' : 'COM Port: Disconnected';
+      serialTextEl.style.color = serialConnected ? 'var(--green)' : 'var(--red)';
+    }
+
+    const modalBtn = document.getElementById('receipt-modal-print-btn');
+    if (modalBtn) {
+      modalBtn.innerText = rp.mode === 'escpos' ? 'Print Receipt (ESC/POS)' : 'Print Receipt';
+    }
+
+    if (!badge) return;
+    if (rp.mode !== 'escpos') {
+      badge.className = 'status-badge';
+      badge.innerText = 'Windows Print System';
+      return;
+    }
+
+    if (rp.transport === 'serial') {
+      badge.className = serialConnected ? 'status-badge online' : 'status-badge offline';
+      badge.innerText = serialConnected ? 'Direct ESC/POS · COM Connected' : 'Direct ESC/POS · COM Disconnected';
+      return;
+    }
+
+    const target = getEffectiveReceiptPrinterTarget(rp);
+    const addr = `${target.printerIp}:${target.tcpPort}`;
+    if (bridgeStatusState === 'online') {
+      badge.className = 'status-badge online';
+      badge.innerText = `Direct ESC/POS (${addr}) · Bridge Ready`;
+    } else if (bridgeStatusState === 'offline') {
+      badge.className = 'status-badge offline';
+      badge.innerText = `Direct ESC/POS (${addr}) · Bridge Offline`;
+    } else {
+      badge.className = 'status-badge warn';
+      badge.innerText = `Direct ESC/POS (${addr})`;
+    }
+  }
+
+  function populateReceiptPrintUI() {
+    const rp = getReceiptPrintSettings();
+    document.querySelectorAll('input[name="rp-mode"]').forEach(radio => {
+      radio.checked = radio.value === rp.mode;
+    });
+    document.querySelectorAll('#rp-mode-group .drawer-mode-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.rpMode === rp.mode);
+    });
+
+    const box = document.getElementById('escpos-print-settings-box');
+    if (box) box.style.display = rp.mode === 'escpos' ? 'block' : 'none';
+
+    const transportEl = document.getElementById('rp-transport');
+    const formatEl = document.getElementById('rp-escpos-format');
+    const widthEl = document.getElementById('rp-paper-width');
+    const feedEl = document.getElementById('rp-feed-lines');
+    const cutEl = document.getElementById('rp-autocut');
+    const useCdEl = document.getElementById('rp-use-drawer-printer');
+    const ipEl = document.getElementById('rp-printer-ip');
+    const portEl = document.getElementById('rp-tcp-port');
+    const bridgeEl = document.getElementById('rp-bridge-url');
+
+    if (transportEl) transportEl.value = rp.transport;
+    if (formatEl) formatEl.value = rp.escposFormat;
+    if (widthEl) widthEl.value = String(rp.paperWidth);
+    if (feedEl) feedEl.value = String(rp.feedLines);
+    if (cutEl) cutEl.checked = !!rp.autoCut;
+    if (useCdEl) useCdEl.checked = rp.useCashDrawerPrinter !== false;
+    if (ipEl) ipEl.value = rp.printerIp;
+    if (portEl) portEl.value = rp.tcpPort;
+    if (bridgeEl) bridgeEl.value = rp.bridgeUrl;
+
+    const customTcpBox = document.getElementById('rp-custom-tcp-box');
+    const serialBox = document.getElementById('rp-serial-box');
+    if (customTcpBox) {
+      customTcpBox.style.display = (rp.mode === 'escpos' && rp.transport === 'tcp' && rp.useCashDrawerPrinter === false) ? 'grid' : 'none';
+    }
+    if (serialBox) {
+      serialBox.style.display = (rp.mode === 'escpos' && rp.transport === 'serial') ? 'block' : 'none';
+    }
+
+    updateReceiptPrintStatusBadge();
+  }
+
+  function readReceiptPrintSettingsFromUI() {
+    const cur = getReceiptPrintSettings();
+    const selectedRadio = document.querySelector('input[name="rp-mode"]:checked');
+    const transportEl = document.getElementById('rp-transport');
+    const formatEl = document.getElementById('rp-escpos-format');
+    const widthEl = document.getElementById('rp-paper-width');
+    const feedEl = document.getElementById('rp-feed-lines');
+    const cutEl = document.getElementById('rp-autocut');
+    const useCdEl = document.getElementById('rp-use-drawer-printer');
+    const ipEl = document.getElementById('rp-printer-ip');
+    const portEl = document.getElementById('rp-tcp-port');
+    const bridgeEl = document.getElementById('rp-bridge-url');
+
+    return normalizeReceiptPrintSettings({
+      mode: selectedRadio ? selectedRadio.value : cur.mode,
+      transport: transportEl ? transportEl.value : cur.transport,
+      escposFormat: formatEl ? formatEl.value : cur.escposFormat,
+      paperWidth: widthEl ? parseInt(widthEl.value, 10) : cur.paperWidth,
+      feedLines: feedEl ? parseInt(feedEl.value, 10) : cur.feedLines,
+      autoCut: cutEl ? cutEl.checked : cur.autoCut,
+      useCashDrawerPrinter: useCdEl ? useCdEl.checked : cur.useCashDrawerPrinter,
+      printerIp: ipEl ? ipEl.value : cur.printerIp,
+      tcpPort: portEl ? parseInt(portEl.value, 10) : cur.tcpPort,
+      bridgeUrl: bridgeEl ? bridgeEl.value : cur.bridgeUrl
+    });
+  }
+
+  function saveReceiptPrintSettingsFromUI() {
+    appData.receiptPrint = readReceiptPrintSettingsFromUI();
+    saveData();
+    populateReceiptPrintUI();
+  }
+
+  async function onReceiptPrintModeChange(mode) {
+    const nextMode = mode === 'escpos' ? 'escpos' : 'windows';
+    const rp = getReceiptPrintSettings();
+    rp.mode = nextMode;
+    appData.receiptPrint = normalizeReceiptPrintSettings(rp);
+    saveData();
+    populateReceiptPrintUI();
+
+    if (nextMode === 'escpos') {
+      if (rp.transport === 'tcp') {
+        const target = getEffectiveReceiptPrinterTarget(rp);
+        await checkBridgeStatus({ silent: true, bridgeUrlOverride: target.bridgeUrl });
+      } else if (rp.transport === 'serial' && !isSerialConnected()) {
+        await connectSerialPort({ auto: true });
+      }
+      updateReceiptPrintStatusBadge();
+    }
+  }
+
+  function uint8ToBase64(bytes) {
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode.apply(null, slice);
+    }
+    return btoa(binary);
+  }
+
+  function getBridgePrintUrl(bridgeUrl) {
+    const raw = String(bridgeUrl || 'http://127.0.0.1:9191/kick').trim();
+    try {
+      const parsed = new URL(raw);
+      return `${parsed.origin}/print`;
+    } catch (e) {
+      const stripped = raw.replace(/\/(kick|print|status)\/?$/i, '').replace(/\/+$/, '');
+      return `${stripped}/print`;
+    }
+  }
+
+  function sanitizeEscPosText(str) {
+    return String(str || '')
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/\u2026/g, '...')
+      .replace(/\u00D7/g, 'x')
+      .replace(/[^\x20-\x7E]/g, ' ');
+  }
+
+  function wrapEscPosWords(text, maxCols) {
+    const clean = sanitizeEscPosText(text).trim();
+    if (!clean) return [''];
+    const width = Math.max(8, maxCols);
+    const words = clean.split(/\s+/);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      if (!current) {
+        if (word.length <= width) {
+          current = word;
+        } else {
+          for (let i = 0; i < word.length; i += width) {
+            const chunk = word.slice(i, i + width);
+            if (chunk.length === width) lines.push(chunk);
+            else current = chunk;
+          }
+        }
+      } else if (current.length + 1 + word.length <= width) {
+        current += ' ' + word;
+      } else {
+        lines.push(current);
+        if (word.length <= width) {
+          current = word;
+        } else {
+          current = '';
+          for (let i = 0; i < word.length; i += width) {
+            const chunk = word.slice(i, i + width);
+            if (chunk.length === width) lines.push(chunk);
+            else current = chunk;
+          }
+        }
+      }
+    }
+    if (current) lines.push(current);
+    return lines.length ? lines : [''];
+  }
+
+  function mapSectionSizeToEscPos(sizePt, paperWidth) {
+    const baseColsA = paperWidth === 58 ? 32 : 48;
+    const baseColsB = paperWidth === 58 ? 42 : 64;
+    if (sizePt < 8.5) {
+      return { font: 1, gsSize: 0x00, cols: baseColsB }; // Font B 1x1
+    }
+    if (sizePt < 11.2) {
+      return { font: 0, gsSize: 0x00, cols: baseColsA }; // Font A 1x1
+    }
+    if (sizePt < 13.5) {
+      return { font: 0, gsSize: 0x01, cols: baseColsA }; // Font A 1x2 (double height)
+    }
+    if (sizePt < 16.5) {
+      return { font: 1, gsSize: 0x11, cols: Math.floor(baseColsB / 2) }; // Font B 2x2
+    }
+    if (sizePt < 24) {
+      return { font: 0, gsSize: 0x11, cols: Math.floor(baseColsA / 2) }; // Font A 2x2
+    }
+    return { font: 0, gsSize: 0x22, cols: Math.max(10, Math.floor(baseColsA / 3)) }; // Font A 3x3
+  }
+
+  function buildEscPosTextReceiptBytes(tx, rp) {
+    const settings = normalizeReceiptPrintSettings(rp || getReceiptPrintSettings());
+    const styles = normalizeReceiptStyles(appData.receiptStyles);
+    const paperWidth = settings.paperWidth === 58 ? 58 : 80;
+    const baseColsA = paperWidth === 58 ? 32 : 48;
+    const dividerLine = '-'.repeat(baseColsA);
+    const out = [];
+
+    const pushBytes = (...arr) => { for (const b of arr) out.push(b & 0xFF); };
+    const pushStr = (s) => {
+      const ascii = sanitizeEscPosText(s);
+      for (let i = 0; i < ascii.length; i++) out.push(ascii.charCodeAt(i) & 0xFF);
+    };
+    const pushLine = (s) => { pushStr(s); out.push(0x0A); };
+
+    const applySectionStyle = (secKey, align) => {
+      const cfg = styles[secKey] || { size: 9.5, weight: 500 };
+      const spec = mapSectionSizeToEscPos(Number(cfg.size) || 9.5, paperWidth);
+      const weight = Number(cfg.weight) || 500;
+      const boldFlag = weight >= 600 ? 1 : 0;
+      const doubleStrikeFlag = (weight === 500 || weight >= 700) ? 1 : 0;
+
+      pushBytes(0x1B, 0x61, align);           // ESC a n (0=left, 1=center)
+      pushBytes(0x1B, 0x4D, spec.font);       // ESC M n (0=Font A, 1=Font B)
+      pushBytes(0x1D, 0x21, spec.gsSize);     // GS ! n
+      pushBytes(0x1B, 0x45, boldFlag);        // ESC E n (Emphasized)
+      pushBytes(0x1B, 0x47, doubleStrikeFlag);// ESC G n (Double-strike)
+      return spec.cols;
+    };
+
+    const printDivider = () => {
+      pushBytes(0x1B, 0x61, 0x00, 0x1B, 0x4D, 0x00, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00, 0x1B, 0x47, 0x00);
+      pushLine(dividerLine);
+    };
+
+    const printCenteredBlock = (text, secKey) => {
+      const cols = applySectionStyle(secKey, 0x01);
+      const rawLines = String(text || '').split(/\r?\n/);
+      rawLines.forEach(raw => {
+        const wrapped = wrapEscPosWords(raw, cols);
+        wrapped.forEach(line => pushLine(line));
+      });
+    };
+
+    const printTwoCol = (leftText, rightText, cols) => {
+      const leftClean = sanitizeEscPosText(leftText).trim();
+      const rightClean = sanitizeEscPosText(rightText).trim();
+      const maxLeftForSingle = Math.max(4, cols - rightClean.length - 1);
+      if (leftClean.length <= maxLeftForSingle) {
+        const spaces = Math.max(1, cols - leftClean.length - rightClean.length);
+        pushLine(leftClean + ' '.repeat(spaces) + rightClean);
+        return;
+      }
+      const wrappedLeft = wrapEscPosWords(leftClean, cols);
+      for (let i = 0; i < wrappedLeft.length - 1; i++) {
+        pushLine(wrappedLeft[i]);
+      }
+      const last = wrappedLeft[wrappedLeft.length - 1] || '';
+      if (last.length + 1 + rightClean.length <= cols) {
+        const spaces = cols - last.length - rightClean.length;
+        pushLine(last + ' '.repeat(spaces) + rightClean);
+      } else {
+        pushLine(last);
+        const spaces = Math.max(0, cols - rightClean.length);
+        pushLine(' '.repeat(spaces) + rightClean);
+      }
+    };
+
+    // Initialize printer
+    pushBytes(0x1B, 0x40);
+
+    // 1. Hero Header + Top Header (no divider between them)
+    const heroRaw = String(appData.receiptHero || '').trim();
+    const topRaw = String(appData.receiptTop || '').trim();
+    if (heroRaw) printCenteredBlock(heroRaw, 'hero');
+    if (topRaw) printCenteredBlock(topRaw, 'topHeader');
+    if (heroRaw || topRaw) printDivider();
+
+    // 2. Date
+    printCenteredBlock(tx.date || new Date().toLocaleString(), 'date');
+    printDivider();
+
+    // 3. Customer Info
+    if (tx.customer && tx.customer.hasData && tx.customer.printOnReceipt) {
+      const custLines = [];
+      if (tx.customer.name) custLines.push(`Customer: ${tx.customer.name}`);
+      if (tx.customer.phone) custLines.push(`Phone: ${tx.customer.phone}`);
+      if (tx.customer.email) custLines.push(`Email: ${tx.customer.email}`);
+      if (tx.customer.address) custLines.push(`Addr: ${tx.customer.address}`);
+      const cityState = [tx.customer.city, tx.customer.state].filter(Boolean).join(', ');
+      const cityStateZip = [cityState, tx.customer.zip].filter(Boolean).join(' ').trim();
+      if (cityStateZip) custLines.push(cityStateZip);
+
+      if (custLines.length > 0) {
+        const custCols = applySectionStyle('customer', 0x00);
+        custLines.forEach(line => {
+          wrapEscPosWords(line, custCols).forEach(w => pushLine(w));
+        });
+        printDivider();
+      }
+    }
+
+    // 4. Line Items
+    const itemCols = applySectionStyle('items', 0x00);
+    (tx.items || []).forEach(i => {
+      const qtyPrefix = (i.qty && i.qty > 1) ? `${i.qty}x ` : '';
+      const lineTotal = (Number(i.price || 0) * (i.qty || 1)).toFixed(2);
+      printTwoCol(`${qtyPrefix}${i.name || ''}`, `$${lineTotal}`, itemCols);
+    });
+    printDivider();
+
+    // 5. Subtotal / Discount / Tax
+    const subCols = applySectionStyle('subtotalTax', 0x00);
+    printTwoCol('Subtotal', `$${Number(tx.subtotal || 0).toFixed(2)}`, subCols);
+    if (tx.discountAmount && Number(tx.discountAmount) > 0) {
+      printTwoCol(tx.discountLabel || 'Discount', `-$${Number(tx.discountAmount).toFixed(2)}`, subCols);
+    }
+    printTwoCol(`Tax (${appData.taxRate}%)`, `$${Number(tx.tax || 0).toFixed(2)}`, subCols);
+
+    // 6. Total
+    const totalCols = applySectionStyle('total', 0x00);
+    printTwoCol('TOTAL', `$${Number(tx.total || 0).toFixed(2)}`, totalCols);
+
+    // 7. Tender
+    const tenderType = tx.tenderType || 'Cash';
+    if (tx.tendered !== null && tx.tendered !== undefined) {
+      const tenderCols = applySectionStyle('tender', 0x00);
+      printTwoCol('Tender Type', tenderType, tenderCols);
+      if (tenderType === 'Check' && tx.checkNumber) {
+        printTwoCol('Check #', tx.checkNumber, tenderCols);
+      }
+      printTwoCol('Amount Tendered', `$${Number(tx.tendered || 0).toFixed(2)}`, tenderCols);
+      printTwoCol('Change Due', `$${Number(tx.change || 0).toFixed(2)}`, tenderCols);
+    }
+    printDivider();
+
+    // 8. Bottom Footer
+    if (String(appData.receiptBottom || '').trim()) {
+      printCenteredBlock(appData.receiptBottom, 'footer');
+    }
+
+    // Reset formatting, feed lines, and cut
+    pushBytes(0x1B, 0x61, 0x00, 0x1B, 0x4D, 0x00, 0x1D, 0x21, 0x00, 0x1B, 0x45, 0x00, 0x1B, 0x47, 0x00);
+    pushBytes(0x1B, 0x64, Math.max(0, Math.min(10, Number(settings.feedLines) || 0)));
+    if (settings.autoCut) {
+      pushBytes(0x1D, 0x56, 0x42, 0x00);
+    }
+
+    return new Uint8Array(out);
+  }
+
+  function buildEscPosRasterReceiptBytes(tx, rp) {
+    const settings = normalizeReceiptPrintSettings(rp || getReceiptPrintSettings());
+    const styles = normalizeReceiptStyles(appData.receiptStyles);
+    const paperWidth = settings.paperWidth === 58 ? 58 : 80;
+    const widthDots = paperWidth === 58 ? 384 : 576; // divisible by 8 (48 or 72 bytes/row)
+    const padX = paperWidth === 58 ? 8 : 12;
+    const contentW = widthDots - padX * 2;
+    const PT_TO_DOT = 203 / 72; // 203 DPI physical scale
+
+    const canvas = document.createElement('canvas');
+    canvas.width = widthDots;
+    canvas.height = 100;
+    const ctx = canvas.getContext('2d');
+
+    function styleProps(secKey) {
+      const cfg = styles[secKey] || { size: 9.5, weight: 500 };
+      const sizePt = Number(cfg.size) || 9.5;
+      const weight = Number(cfg.weight) || 500;
+      const px = Math.max(12, Math.round(sizePt * PT_TO_DOT));
+      const cssWeight = weight >= 600 ? 700 : 400;
+      let fillStyle = '#000000';
+      let extraOffsets = [];
+      if (weight <= 400) {
+        fillStyle = '#555555'; // Trims antialiased fringe below 1-bit threshold for lighter stroke
+      } else if (weight === 500) {
+        fillStyle = '#000000';
+      } else if (weight === 600) {
+        fillStyle = '#333333';
+      } else if (weight === 700) {
+        fillStyle = '#000000';
+      } else if (weight === 800) {
+        fillStyle = '#000000';
+        extraOffsets = [[0.7, 0]];
+      } else {
+        fillStyle = '#000000';
+        extraOffsets = [[1.05, 0], [0, 0.45]];
+      }
+      return {
+        px,
+        lineHeight: Math.round(px * (secKey === 'hero' ? 1.2 : 1.32)),
+        font: `${cssWeight} ${px}px Arial, Helvetica, sans-serif`,
+        fillStyle,
+        extraOffsets
+      };
+    }
+
+    function wrapCanvasLines(text, font, maxW) {
+      ctx.font = font;
+      const raw = String(text || '');
+      if (!raw.trim()) return [];
+      const words = raw.trim().split(/\s+/);
+      const lines = [];
+      let cur = '';
+      for (const word of words) {
+        const test = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(test).width <= maxW) {
+          cur = test;
+        } else {
+          if (cur) {
+            lines.push(cur);
+            cur = '';
+          }
+          if (ctx.measureText(word).width <= maxW) {
+            cur = word;
+          } else {
+            let chunk = '';
+            for (const ch of word) {
+              if (ctx.measureText(chunk + ch).width <= maxW) {
+                chunk += ch;
+              } else {
+                if (chunk) lines.push(chunk);
+                chunk = ch;
+              }
+            }
+            cur = chunk;
+          }
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    function drawTextWithWeight(text, x, y, st, align) {
+      ctx.font = st.font;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = align;
+      ctx.fillStyle = st.fillStyle;
+      ctx.fillText(text, x, y);
+      for (const [dx, dy] of st.extraOffsets) {
+        ctx.fillText(text, x + dx, y + dy);
+      }
+    }
+
+    function layoutOps(shouldDraw) {
+      let y = 10;
+
+      const drawDividerOp = () => {
+        y += 8;
+        if (shouldDraw) {
+          ctx.save();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(padX, y);
+          ctx.lineTo(widthDots - padX, y);
+          ctx.stroke();
+          ctx.restore();
+        }
+        y += 12;
+      };
+
+      const drawCenteredSection = (text, secKey, extraGapAfter = 4) => {
+        const st = styleProps(secKey);
+        const paras = String(text || '').split(/\r?\n/);
+        paras.forEach(p => {
+          const lines = p.trim() ? wrapCanvasLines(p, st.font, contentW) : [' '];
+          lines.forEach(line => {
+            if (shouldDraw && line.trim()) {
+              drawTextWithWeight(line, widthDots / 2, y, st, 'center');
+            }
+            y += st.lineHeight;
+          });
+        });
+        y += extraGapAfter;
+      };
+
+      const drawLeftSection = (linesArr, secKey, extraGapAfter = 4) => {
+        const st = styleProps(secKey);
+        linesArr.forEach(rawLine => {
+          const wrapped = wrapCanvasLines(rawLine, st.font, contentW);
+          wrapped.forEach(line => {
+            if (shouldDraw) {
+              drawTextWithWeight(line, padX, y, st, 'left');
+            }
+            y += st.lineHeight;
+          });
+        });
+        y += extraGapAfter;
+      };
+
+      const drawRow = (leftText, rightText, secKey, rowGap = 6) => {
+        const st = styleProps(secKey);
+        ctx.font = st.font;
+        const rightW = ctx.measureText(rightText).width;
+        const maxLeftW = Math.max(80, contentW - rightW - 18);
+        const wrappedLeft = wrapCanvasLines(leftText, st.font, maxLeftW);
+        if (wrappedLeft.length === 0) wrappedLeft.push('');
+        wrappedLeft.forEach((line, idx) => {
+          if (shouldDraw) {
+            drawTextWithWeight(line, padX, y, st, 'left');
+            if (idx === 0) {
+              drawTextWithWeight(rightText, widthDots - padX, y, st, 'right');
+            }
+          }
+          y += st.lineHeight;
+        });
+        y += rowGap;
+      };
+
+      // 1. Hero Header + Top Header (no divider between them)
+      const heroRaw = String(appData.receiptHero || '').trim();
+      const topRaw = String(appData.receiptTop || '').trim();
+      if (heroRaw) drawCenteredSection(heroRaw, 'hero', 2);
+      if (topRaw) drawCenteredSection(topRaw, 'topHeader', 4);
+      if (heroRaw || topRaw) drawDividerOp();
+
+      // 2. Date
+      drawCenteredSection(tx.date || new Date().toLocaleString(), 'date', 2);
+      drawDividerOp();
+
+      // 3. Customer Info
+      if (tx.customer && tx.customer.hasData && tx.customer.printOnReceipt) {
+        const custLines = [];
+        if (tx.customer.name) custLines.push(`Customer: ${tx.customer.name}`);
+        if (tx.customer.phone) custLines.push(`Phone: ${tx.customer.phone}`);
+        if (tx.customer.email) custLines.push(`Email: ${tx.customer.email}`);
+        if (tx.customer.address) custLines.push(`Addr: ${tx.customer.address}`);
+        const cityState = [tx.customer.city, tx.customer.state].filter(Boolean).join(', ');
+        const cityStateZip = [cityState, tx.customer.zip].filter(Boolean).join(' ').trim();
+        if (cityStateZip) custLines.push(cityStateZip);
+        if (custLines.length > 0) {
+          drawLeftSection(custLines, 'customer', 2);
+          drawDividerOp();
+        }
+      }
+
+      // 4. Line Items
+      (tx.items || []).forEach(i => {
+        const qtyPrefix = (i.qty && i.qty > 1) ? `${i.qty}x ` : '';
+        const lineTotal = (Number(i.price || 0) * (i.qty || 1)).toFixed(2);
+        drawRow(`${qtyPrefix}${i.name || ''}`, `$${lineTotal}`, 'items', 6);
+      });
+      drawDividerOp();
+
+      // 5. Subtotal / Discount / Tax
+      drawRow('Subtotal', `$${Number(tx.subtotal || 0).toFixed(2)}`, 'subtotalTax', 4);
+      if (tx.discountAmount && Number(tx.discountAmount) > 0) {
+        drawRow(tx.discountLabel || 'Discount', `-$${Number(tx.discountAmount).toFixed(2)}`, 'subtotalTax', 4);
+      }
+      drawRow(`Tax (${appData.taxRate}%)`, `$${Number(tx.tax || 0).toFixed(2)}`, 'subtotalTax', 8);
+
+      // 6. Total
+      drawRow('TOTAL', `$${Number(tx.total || 0).toFixed(2)}`, 'total', 8);
+
+      // 7. Tender
+      const tenderType = tx.tenderType || 'Cash';
+      if (tx.tendered !== null && tx.tendered !== undefined) {
+        drawRow('Tender Type', tenderType, 'tender', 4);
+        if (tenderType === 'Check' && tx.checkNumber) {
+          drawRow('Check #', tx.checkNumber, 'tender', 4);
+        }
+        drawRow('Amount Tendered', `$${Number(tx.tendered || 0).toFixed(2)}`, 'tender', 4);
+        drawRow('Change Due', `$${Number(tx.change || 0).toFixed(2)}`, 'tender', 4);
+      }
+
+      drawDividerOp();
+
+      // 8. Footer
+      if (String(appData.receiptBottom || '').trim()) {
+        drawCenteredSection(appData.receiptBottom, 'footer', 4);
+      }
+
+      return y + 10;
+    }
+
+    // Pass 1: Measure exact height
+    const totalHeight = Math.max(40, Math.ceil(layoutOps(false)));
+    canvas.height = totalHeight;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, widthDots, totalHeight);
+
+    // Pass 2: Render crisp monochrome receipt
+    layoutOps(true);
+
+    // Convert RGBA canvas -> GS v 0 1-bit raster bands (max 256 rows per band)
+    const imgData = ctx.getImageData(0, 0, widthDots, totalHeight).data;
+    const xBytes = widthDots / 8;
+    const MAX_BAND_H = 256;
+    const out = [0x1B, 0x40]; // ESC @
+
+    for (let startY = 0; startY < totalHeight; startY += MAX_BAND_H) {
+      const bandH = Math.min(MAX_BAND_H, totalHeight - startY);
+      out.push(
+        0x1D, 0x76, 0x30, 0x00,
+        xBytes & 0xFF, (xBytes >> 8) & 0xFF,
+        bandH & 0xFF, (bandH >> 8) & 0xFF
+      );
+      for (let row = 0; row < bandH; row++) {
+        const y = startY + row;
+        const rowPixelOffset = y * widthDots;
+        for (let bx = 0; bx < xBytes; bx++) {
+          let byteVal = 0;
+          const baseX = bx * 8;
+          for (let bit = 0; bit < 8; bit++) {
+            const pIdx = (rowPixelOffset + baseX + bit) * 4;
+            const alpha = imgData[pIdx + 3];
+            if (alpha > 128) {
+              const lum = 0.299 * imgData[pIdx] + 0.587 * imgData[pIdx + 1] + 0.114 * imgData[pIdx + 2];
+              if (lum < 150) {
+                byteVal |= (0x80 >> bit);
+              }
+            }
+          }
+          out.push(byteVal);
+        }
+      }
+    }
+
+    out.push(0x1B, 0x64, Math.max(0, Math.min(10, Number(settings.feedLines) || 0)));
+    if (settings.autoCut) {
+      out.push(0x1D, 0x56, 0x42, 0x00);
+    }
+
+    return new Uint8Array(out);
+  }
+
+  function sendEscPosBytesTcp(bytes, rp) {
+    return enqueueBridgeRequest(async () => {
+      const target = getEffectiveReceiptPrinterTarget(rp);
+      const printUrl = getBridgePrintUrl(target.bridgeUrl);
+      const dataBase64 = uint8ToBase64(bytes);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(printUrl, {
+          method: 'POST',
+          mode: 'cors',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ip: target.printerIp,
+            port: Number(target.tcpPort) || 9100,
+            dataBase64
+          }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        if (res.ok && data && data.ok === true) {
+          bridgeStatusState = 'online';
+          updateCashDrawerUI();
+          return { ok: true };
+        }
+        const errMsg = (data && data.error)
+          ? data.error
+          : (res.status === 404
+              ? 'Bridge /print endpoint missing — restart using updated CashDrawerBridge-FileServer.ahk'
+              : `Bridge returned HTTP ${res.status}`);
+        return { ok: false, error: errMsg };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        bridgeStatusState = 'offline';
+        updateCashDrawerUI();
+        return { ok: false, error: err && err.message ? err.message : 'AutoHotkey bridge unreachable' };
+      }
+    });
+  }
+
+  function sendEscPosBytesSerial(bytes) {
+    return enqueueSerialWrite(async () => {
+      if (!isSerialConnected()) {
+        await connectSerialPort({ auto: true });
+      }
+      if (!isSerialConnected()) {
+        return { ok: false, error: 'COM Port is not connected.' };
+      }
+      const writer = serialPort.writable.getWriter();
+      try {
+        const CHUNK_SIZE = 1024;
+        for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+          const chunk = bytes.subarray(i, i + CHUNK_SIZE);
+          await writer.write(chunk);
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : 'Serial write failed' };
+      } finally {
+        writer.releaseLock();
+      }
+    });
+  }
+
+  async function printReceiptEscPos(tx, { announceSuccess = false } = {}) {
+    const rp = getReceiptPrintSettings();
+    let bytes;
+    try {
+      bytes = rp.escposFormat === 'text'
+        ? buildEscPosTextReceiptBytes(tx, rp)
+        : buildEscPosRasterReceiptBytes(tx, rp);
+    } catch (err) {
+      showToast(`Could not build ESC/POS receipt: ${err && err.message ? err.message : err}`, 'error', 6000);
+      return false;
+    }
+
+    const result = rp.transport === 'serial'
+      ? await sendEscPosBytesSerial(bytes)
+      : await sendEscPosBytesTcp(bytes, rp);
+
+    if (result.ok) {
+      if (announceSuccess) {
+        showToast(`ESC/POS receipt printed (${rp.transport === 'serial' ? 'COM Port' : 'Network TCP'}).`, 'success');
+      }
+      return true;
+    }
+
+    showToast(`ESC/POS receipt print failed: ${result.error}`, 'error', 7000);
+    return false;
+  }
+
+  async function printReceipt(tx, { announceEscPosSuccess = false } = {}) {
+    if (!tx) return false;
+    const printEl = document.getElementById('print-area');
+    if (printEl) {
+      applyReceiptSectionStyles(printEl);
+      printEl.innerHTML = buildReceiptHTML(tx);
+    }
+    const rp = getReceiptPrintSettings();
+    if (rp.mode === 'escpos') {
+      return await printReceiptEscPos(tx, { announceSuccess: announceEscPosSuccess });
+    }
+    window.print();
+    return true;
+  }
+
+  async function printCurrentModalReceipt() {
+    if (!lastModalReceiptTx) return;
+    await printReceipt(lastModalReceiptTx, { announceEscPosSuccess: true });
+  }
+
+  async function testEscPosReceiptPrint() {
+    readReceiptSettingsFromUI();
+    saveData();
+    applyReceiptSettingsToUI();
+    const sampleTx = {
+      date: new Date().toLocaleString() + ' (TEST)',
+      tenderType: 'Cash',
+      checkNumber: '',
+      customer: {
+        hasData: true,
+        printOnReceipt: true,
+        name: 'Alex Morgan',
+        phone: '(555) 234-5678',
+        email: 'alex@example.com',
+        address: '123 Main St',
+        city: 'Orlando',
+        state: 'FL',
+        zip: '32801'
+      },
+      items: [
+        { name: 'OS Installation', price: 125.00, qty: 1 },
+        { name: 'PC Cleanup', price: 125.00, qty: 1 }
+      ],
+      subtotal: 250.00,
+      discountLabel: '10% Discount',
+      discountAmount: 25.00,
+      tax: Number((225 * (appData.taxRate / 100)).toFixed(2)),
+      total: Number((225 * (1 + appData.taxRate / 100)).toFixed(2)),
+      tendered: 250.00,
+      change: Number((250 - 225 * (1 + appData.taxRate / 100)).toFixed(2))
+    };
+    await printReceiptEscPos(sampleTx, { announceSuccess: true });
+  }
+
   function showReceiptModal(tx, triggerPrint, isNewSale) {
+    lastModalReceiptTx = tx;
     const html = buildReceiptHTML(tx);
     const onscreenEl = document.getElementById('onscreen-receipt-container');
     const printEl = document.getElementById('print-area');
@@ -3729,14 +4687,23 @@
     onscreenEl.innerHTML = html;
     printEl.innerHTML = html;
     document.getElementById('receipt-modal-badge').style.display = isNewSale ? 'inline' : 'none';
+    const modalBtn = document.getElementById('receipt-modal-print-btn');
+    const rp = getReceiptPrintSettings();
+    if (modalBtn) {
+      modalBtn.innerText = rp.mode === 'escpos' ? 'Print Receipt (ESC/POS)' : 'Print Receipt';
+    }
     document.getElementById('receipt-viewer-modal').classList.add('active');
 
     if (triggerPrint) {
-      requestAnimationFrame(() => {
+      if (rp.mode === 'escpos') {
+        printReceiptEscPos(tx, { announceSuccess: false });
+      } else {
         requestAnimationFrame(() => {
-          window.print();
+          requestAnimationFrame(() => {
+            window.print();
+          });
         });
-      });
+      }
     }
   }
 
@@ -3746,6 +4713,7 @@
     appData.receiptTop = document.getElementById('set-receipt-top').value;
     appData.receiptBottom = document.getElementById('set-receipt-bottom').value;
     appData.receiptStyles = readReceiptStylesFromUI();
+    appData.receiptPrint = readReceiptPrintSettingsFromUI();
     appData.printCustomerDefault = document.getElementById('set-print-customer').checked;
     appData.syncReceiptSettingsLan = !!document.getElementById('set-sync-receipt-lan').checked;
     document.getElementById('cust-print-check').checked = appData.printCustomerDefault;
@@ -3903,6 +4871,7 @@
       receiptTop: appData.receiptTop,
       receiptBottom: appData.receiptBottom,
       receiptStyles: appData.receiptStyles,
+      receiptPrint: appData.receiptPrint,
       cashDrawer: appData.cashDrawer,
       items: appData.items
     };
@@ -3938,6 +4907,9 @@
         if (imported.receiptBottom !== undefined) appData.receiptBottom = imported.receiptBottom;
         if (imported.receiptStyles && typeof imported.receiptStyles === 'object') {
           appData.receiptStyles = normalizeReceiptStyles(imported.receiptStyles);
+        }
+        if (imported.receiptPrint && typeof imported.receiptPrint === 'object') {
+          appData.receiptPrint = normalizeReceiptPrintSettings(imported.receiptPrint);
         }
         if (imported.cashDrawer && typeof imported.cashDrawer === 'object') {
           appData.cashDrawer = normalizeDrawerSettings(imported.cashDrawer);
@@ -4591,6 +5563,10 @@
       settingsSummary.className = `status-badge ${summaryTone}`;
       settingsSummary.innerText = `${modeSummaryText} · ${tenderText}`;
     }
+
+    if (typeof updateReceiptPrintStatusBadge === 'function') {
+      updateReceiptPrintStatusBadge();
+    }
   }
 
   function getBridgeStatusUrl(bridgeUrl) {
@@ -4599,12 +5575,13 @@
       const parsed = new URL(raw);
       return `${parsed.origin}/status`;
     } catch (e) {
-      const stripped = raw.replace(/\/kick\/?$/i, '').replace(/\/+$/, '');
+      const stripped = raw.replace(/\/(kick|print|status)\/?$/i, '').replace(/\/+$/, '');
       return `${stripped}/status`;
     }
   }
 
   let bridgeRequestQueue = Promise.resolve();
+  let serialWriteQueue = Promise.resolve();
   let bridgeKickInFlight = false;
 
   function enqueueBridgeRequest(taskFn) {
@@ -4613,10 +5590,16 @@
     return run;
   }
 
-  function checkBridgeStatus({ silent = false } = {}) {
+  function enqueueSerialWrite(taskFn) {
+    const run = serialWriteQueue.then(taskFn, taskFn);
+    serialWriteQueue = run.catch(() => {});
+    return run;
+  }
+
+  function checkBridgeStatus({ silent = false, bridgeUrlOverride = '' } = {}) {
     return enqueueBridgeRequest(async () => {
       const cd = getDrawerSettings();
-      const statusUrl = getBridgeStatusUrl(cd.bridgeUrl);
+      const statusUrl = getBridgeStatusUrl(bridgeUrlOverride || cd.bridgeUrl);
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       try {
@@ -4761,22 +5744,24 @@
     showToast('COM Port disconnected.', 'info');
   }
 
-  async function kickDrawerSerial() {
-    if (!isSerialConnected()) {
-      return { ok: false, error: 'COM Port is not connected.' };
-    }
-    const cd = getDrawerSettings();
-    const pin = Number(cd.serialPin) === 1 ? 1 : 0;
-    const kickBytes = new Uint8Array([0x1B, 0x70, pin, 0x19, 0xFA]);
-    const writer = serialPort.writable.getWriter();
-    try {
-      await writer.write(kickBytes);
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err && err.message ? err.message : 'Serial write failed' };
-    } finally {
-      writer.releaseLock();
-    }
+  function kickDrawerSerial() {
+    return enqueueSerialWrite(async () => {
+      if (!isSerialConnected()) {
+        return { ok: false, error: 'COM Port is not connected.' };
+      }
+      const cd = getDrawerSettings();
+      const pin = Number(cd.serialPin) === 1 ? 1 : 0;
+      const kickBytes = new Uint8Array([0x1B, 0x70, pin, 0x19, 0xFA]);
+      const writer = serialPort.writable.getWriter();
+      try {
+        await writer.write(kickBytes);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : 'Serial write failed' };
+      } finally {
+        writer.releaseLock();
+      }
+    });
   }
 
   async function testSerialDrawerKick() {
@@ -4872,11 +5857,23 @@
       });
     }
     const cd = getDrawerSettings();
+    const rp = getReceiptPrintSettings();
     if (cd.mode === 'tcp') {
       await checkBridgeStatus({ silent: true });
-    } else if (cd.mode === 'serial' || cd.mode === 'serial-fallback') {
-      await connectSerialPort({ auto: true });
+    } else if (rp.mode === 'escpos' && rp.transport === 'tcp') {
+      const target = getEffectiveReceiptPrinterTarget(rp);
+      await checkBridgeStatus({ silent: true, bridgeUrlOverride: target.bridgeUrl });
     }
+    if (
+      cd.mode === 'serial' ||
+      cd.mode === 'serial-fallback' ||
+      (rp.mode === 'escpos' && rp.transport === 'serial')
+    ) {
+      if (!isSerialConnected()) {
+        await connectSerialPort({ auto: true });
+      }
+    }
+    updateReceiptPrintStatusBadge();
   }
 
   init();
